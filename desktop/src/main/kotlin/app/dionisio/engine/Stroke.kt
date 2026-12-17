@@ -49,6 +49,9 @@ sealed interface StrokeMode {
     data class Blur(val sigma: Float) : StrokeMode
     data class Pixelate(val block: Int) : StrokeMode
     data class Clone(val dx: Float, val dy: Float) : StrokeMode
+
+    /** Traz de volta os pixels de um estado anterior; null = a camada ainda não existia. */
+    data class Restore(val past: Tiles?) : StrokeMode
 }
 
 /**
@@ -65,6 +68,8 @@ class StrokeSession(
     private val opacity: Float,
     private val clip: Path?,
     private val mode: StrokeMode = StrokeMode.Paint,
+    /** O centro do pincel macio cobre por inteiro já na primeira passada. */
+    private val firm: Boolean = mode is StrokeMode.Restore,
 ) {
     private val buffers = HashMap<Int, Surface>()
     private val effects = HashMap<Int, Image>()
@@ -227,7 +232,7 @@ class StrokeSession(
                 val pts = stamps(a, ctrl, b, max(1f, size * 0.08f))
                 if (pts.isEmpty()) return
                 // O centro precisa chegar a ~100% com a sobreposição dos carimbos; no retoque, sem sobrar o que se quer cobrir.
-                val p = solid(if (mode == StrokeMode.Paint || mode == StrokeMode.Erase) 90 else 140).apply { maskFilter = MaskFilter.makeBlur(FilterBlurMode.NORMAL, max(0.6f, r * 0.24f)) }
+                val p = solid(if (firm) 255 else if (mode == StrokeMode.Paint || mode == StrokeMode.Erase) 90 else 140).apply { maskFilter = MaskFilter.makeBlur(FilterBlurMode.NORMAL, max(0.6f, r * 0.24f)) }
                 paint(bounds) { c -> pts.forEach { c.drawCircle(it.x, it.y, r * 0.62f, p) } }
             }
             BrushKind.WATERCOLOR -> {
@@ -353,6 +358,7 @@ class StrokeSession(
                 val from = Rect(t.left - fx.dx, t.top - fx.dy, t.right - fx.dx, t.bottom - fx.dy).outset(1f)
                 layerTiles.draw(c, null, NEAREST, from.roundOut())
             }
+            is StrokeMode.Restore -> fx.past?.tile(index)?.let { c.drawImage(it, 0f, 0f) }
             else -> layerTiles.tile(index)?.let { c.drawImage(it, 0f, 0f) }
         }
         s.makeImageSnapshot()

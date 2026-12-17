@@ -1,12 +1,16 @@
 package app.dionisio.codec
 
+import app.dionisio.engine.Adjust
 import app.dionisio.engine.Depth
 import app.dionisio.engine.DocState
 import app.dionisio.engine.Document
 import app.dionisio.engine.FileRef
 import app.dionisio.engine.Layer
 import app.dionisio.engine.LayerBlend
+import app.dionisio.engine.Look
+import app.dionisio.engine.TextBlock
 import app.dionisio.engine.Tiles
+import app.dionisio.engine.Tune
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -28,7 +32,10 @@ import org.jetbrains.skia.ImageInfo
  */
 object Project {
     const val EXT = "dionisio"
-    private const val VERSION = 1
+    private const val VERSION = 2
+
+    /** Escrita nas camadas de texto e de ajuste: versões antigas recusam o arquivo em vez de perdê-las. */
+    private fun versionFor(s: DocState) = if (s.layers.all { it.plain }) 1 else VERSION
 
     private fun f16(w: Int, h: Int) = ImageInfo(w, h, ColorType.RGBA_F16, ColorAlphaType.PREMUL, ColorSpace.sRGB)
 
@@ -51,7 +58,7 @@ object Project {
                 zip.closeEntry()
             }
             val p = Properties()
-            p["versao"] = "$VERSION"
+            p["versao"] = "${versionFor(state)}"
             p["largura"] = "${state.width}"
             p["altura"] = "${state.height}"
             p["bits"] = "${doc.depth.bits}"
@@ -65,6 +72,19 @@ object Project {
                 p["camada.$i.opacidade"] = "${l.opacity}"
                 p["camada.$i.mistura"] = l.blend.name
                 p["camada.$i.fundo"] = "${l.background}"
+                l.text?.let { t ->
+                    mapOf(
+                        "x" to t.x, "y" to t.y, "w" to t.w, "h" to t.h, "texto" to t.text, "fonte" to t.font, "tamanho" to t.size, "negrito" to t.bold, "italico" to t.italic,
+                        "sublinhado" to t.underline, "tachado" to t.strike, "alinhamento" to t.align, "cor" to t.color, "fundo" to (t.back ?: ""),
+                    ).forEach { (k, v) -> p["camada.$i.texto.$k"] = "$v" }
+                }
+                l.tune?.let { t ->
+                    val a = t.adjust
+                    mapOf(
+                        "brilho" to a.brightness, "contraste" to a.contrast, "exposicao" to a.exposure, "saturacao" to a.saturation, "temperatura" to a.temperature,
+                        "tonalidade" to a.tint, "matiz" to a.hue, "filtro" to (t.look?.name ?: ""), "intensidade" to t.strength, "recortado" to t.masked,
+                    ).forEach { (k, v) -> p["camada.$i.ajuste.$k"] = "$v" }
+                }
             }
             put("projeto.properties", ByteArrayOutputStream().also { p.store(it.writer(Charsets.UTF_8), "Dionisio") }.toByteArray())
             zip.setLevel(if (doc.depth == Depth.EIGHT) 1 else 4)
@@ -72,6 +92,25 @@ object Project {
                 for (t in 0 until l.tiles.count) l.tiles.tile(t)?.let { put("camada-$i/$t.${if (doc.depth == Depth.EIGHT) "png" else "f16"}", encode(it, doc.depth)) }
             }
         }
+    }
+
+    private fun textOf(p: Properties, at: String): TextBlock? {
+        val text = p.getProperty("${at}texto") ?: return null
+        fun v(k: String) = p.getProperty(at + k) ?: error("campo $at$k ausente")
+        return TextBlock(
+            v("x").toFloat(), v("y").toFloat(), v("w").toFloat(), v("h").toFloat(), text, v("fonte"), v("tamanho").toFloat(), v("negrito").toBoolean(), v("italico").toBoolean(),
+            v("sublinhado").toBoolean(), v("tachado").toBoolean(), v("alinhamento").toInt(), v("cor").toInt(), v("fundo").toIntOrNull(),
+        )
+    }
+
+    private fun tuneOf(p: Properties, at: String): Tune? {
+        if (p.getProperty("${at}filtro") == null) return null
+        fun v(k: String) = p.getProperty(at + k) ?: error("campo $at$k ausente")
+        fun f(k: String) = v(k).toFloat()
+        return Tune(
+            Adjust(f("brilho"), f("contraste"), f("exposicao"), f("saturacao"), f("temperatura"), f("tonalidade"), f("matiz")),
+            Look.entries.firstOrNull { it.name == v("filtro") }, f("intensidade"), v("recortado").toBoolean(),
+        )
     }
 
     fun open(file: File): Document {
@@ -108,7 +147,7 @@ object Project {
                         Layer.newId(), v("camada.$i.nome"), empty.with(changes), v("camada.$i.visivel").toBoolean(),
                         v("camada.$i.opacidade").toFloat().coerceIn(0f, 1f),
                         LayerBlend.entries.firstOrNull { it.name == v("camada.$i.mistura") } ?: LayerBlend.NORMAL,
-                        v("camada.$i.fundo").toBoolean(),
+                        v("camada.$i.fundo").toBoolean(), textOf(p, "camada.$i.texto."), tuneOf(p, "camada.$i.ajuste."),
                     )
                 }
                 require(layers.isNotEmpty())

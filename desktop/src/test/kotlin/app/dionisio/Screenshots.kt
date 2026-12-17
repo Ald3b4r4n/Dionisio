@@ -16,6 +16,7 @@ import app.dionisio.ui.Dialog
 import app.dionisio.ui.DionisioApp
 import app.dionisio.ui.Editor
 import app.dionisio.ui.Keys
+import app.dionisio.ui.Retouch
 import app.dionisio.ui.Tab
 import app.dionisio.ui.ThemeMode
 import app.dionisio.ui.Tool
@@ -126,6 +127,84 @@ class Stage(val w: Int, val h: Int, dark: Boolean = false, val scale: Float = 1.
     }
 }
 
+/** Folha escrita, fotografada de lado sobre uma mesa. */
+private fun sheetPhoto(): org.jetbrains.skia.Image = Depth.EIGHT.surface(1200, 1000).use { f ->
+    val c = f.canvas
+    val p = org.jetbrains.skia.Paint().apply { isAntiAlias = true }
+    c.clear(0xFF5A4638.toInt())
+    val quad = listOf(Point(372.5f, 265.4f), Point(789.1f, 110.1f), Point(1068.3f, 799.4f), Point(311.6f, 943.2f))
+    c.save()
+    // Da folha para a foto: o inverso da correção.
+    val m = app.dionisio.engine.Geometry.perspective(quad, 600f, 848.6f).mat
+    c.concat(org.jetbrains.skia.Matrix33(
+        m[4] * m[8] - m[5] * m[7], m[2] * m[7] - m[1] * m[8], m[1] * m[5] - m[2] * m[4],
+        m[5] * m[6] - m[3] * m[8], m[0] * m[8] - m[2] * m[6], m[2] * m[3] - m[0] * m[5],
+        m[3] * m[7] - m[4] * m[6], m[1] * m[6] - m[0] * m[7], m[0] * m[4] - m[1] * m[3],
+    ))
+    p.color = 0xFFF6F3EC.toInt()
+    c.drawRect(org.jetbrains.skia.Rect(0f, 0f, 600f, 848f), p)
+    p.color = 0xFF1F2A33.toInt()
+    val face = org.jetbrains.skia.FontMgr.default.matchFamilyStyle("Georgia", org.jetbrains.skia.FontStyle.NORMAL)
+    c.drawString("Contrato de aluguel", 60f, 110f, org.jetbrains.skia.Font(face, 40f), p)
+    val text = listOf("As partes combinam o aluguel da casa descrita abaixo,", "pelo prazo de doze meses, a contar da assinatura.", "", "O valor é pago até o dia 5 de cada mês, por Pix ou", "boleto. O atraso gera multa de 2%.", "", "A casa é entregue pintada e limpa, e deve voltar do", "mesmo jeito no fim do prazo.")
+    text.forEachIndexed { i, t -> c.drawString(t, 60f, 180f + i * 34, org.jetbrains.skia.Font(face, 19f), p) }
+    for (x in listOf(60f, 340f)) c.drawRect(org.jetbrains.skia.Rect(x, 720f, x + 200, 722f), p)
+    c.restore()
+    f.makeImageSnapshot()
+}
+
+/** Funções da versão 1.2. */
+private fun news(out: File, photo: File) {
+    Stage(1600, 1000).use { s ->
+        val ed = s.ed
+        s.ui { ed.open(listOf(photo.absoluteFile)) }
+        s.idle()
+        s.ui { ed.actions.cutOut() }
+        s.idle()
+        s.shot(File(out, "recorte.png"))
+        s.ui { ed.message = null; ed.actions.undo() }
+        // Barco, reflexo, corda e estaca, pintados em três vezes.
+        s.ui { ed.chooseTool(Tool.RETOUCH); ed.retouch = Retouch.REMOVE; ed.size = 80 }
+        val boat = arrayOf(625 to 600, 615 to 690, 640 to 780, 700 to 800, 830 to 790, 850 to 700, 760 to 640, 640 to 600, 680 to 720, 800 to 740, 700 to 670)
+        s.drag(*boat, steps = 8)
+        s.shot(File(out, "apagar-1.png"))
+        s.ui { ed.size = 50 }
+        s.drag(930 to 760, 922 to 905)
+        s.idle()
+        s.ui { ed.size = 24 }
+        s.drag(855 to 735, 880 to 790, 910 to 835, 900 to 895)
+        s.shot(File(out, "apagar-2.png"))
+        s.ui { ed.actions.openAdjust(AdjustPanel.Color); ed.actions.colors(app.dionisio.engine.Adjust(temperature = 40f, saturation = 25f)) }
+        s.idle()
+        s.ui { ed.actions.applyAdjust("Cor e luz") }
+        s.idle()
+        s.ui { ed.actions.openTune(1) }
+        s.shot(File(out, "ajuste.png"))
+        s.ui { ed.actions.cancelAdjust(); ed.chooseTool(Tool.STEP); ed.color1 = 0xFFC8412F.toInt() }
+        s.click(180, 480)
+        s.click(450, 480)
+        s.click(850, 360)
+        s.shot(File(out, "numeros.png"))
+        s.ui { ed.actions.commitAll(); ed.dialog = Dialog.Capture }
+        s.shot(File(out, "captura.png"))
+        s.ui { ed.tab!!.doc.fileRef = app.dionisio.engine.FileRef(File("lagoa.jpg"), app.dionisio.codec.ImageFormat.JPEG.id, 200_000); ed.actions.flatten(); ed.dialog = Dialog.Save(ed.tab!!) }
+        s.settle(40)
+        s.pointer(PointerEventType.Move, Offset(1150f, 985f), false)
+        Thread.sleep(5000)
+        s.shot(File(out, "limite.png"))
+        s.ui { ed.dialog = null; ed.add(app.dionisio.engine.Document.fromImage(sheetPhoto(), Depth.EIGHT, "Contrato", true)); ed.chooseTool(Tool.STRAIGHTEN) }
+        s.shot(File(out, "endireitar-1.png"))
+        s.ui { ed.actions.straighten() }
+        s.shot(File(out, "endireitar-2.png"))
+    }
+    Stage(1125, 750).use { s ->
+        s.ui { s.ed.open(listOf(photo.absoluteFile)) }
+        s.idle()
+        s.ui { s.ed.chooseTool(Tool.RETOUCH) }
+        s.shot(File(out, "janela-pequena.png"))
+    }
+}
+
 fun main(args: Array<String>) {
     val out = File(args.firstOrNull() ?: "build/screenshots").apply { mkdirs() }
     val photo = File(System.getProperty("dionisio.sample") ?: "docs/sample/lagoa.jpg")
@@ -216,6 +295,7 @@ fun main(args: Array<String>) {
             s.ui { s.ed.about = true }
             s.shot(File(out, "sobre-escuro.png"))
         }
+        news(out, photo)
         // Sobre inteiro, como página.
         Stage(1100, 2100).use { s ->
             s.ui { s.ed.about = true }

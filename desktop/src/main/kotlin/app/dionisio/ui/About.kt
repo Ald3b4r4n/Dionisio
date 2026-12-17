@@ -73,6 +73,8 @@ private val licenses = listOf(
     License("ImageMagick 7.1.2", "Licença ImageMagick", "leitura e gravação de AVIF, TIFF, PSD, EXR, JPEG 2000 e outros; as licenças das bibliotecas incluídas (libheif, libde265, aom…) acompanham o aplicativo", "https://imagemagick.org/license/"),
     License("libjxl 0.13", "BSD de 3 cláusulas", "JPEG XL", "https://github.com/libjxl/libjxl/blob/main/LICENSE"),
     License("Apache PDFBox 3.0", "Apache 2.0", "PDF", "https://pdfbox.apache.org/"),
+    License("ONNX Runtime 1.32", "MIT", "motor da IA que remove o fundo, sem internet", "https://github.com/microsoft/onnxruntime"),
+    License("IS-Net (DIS)", "Apache 2.0", "modelo que reconhece pessoas e objetos, na versão do projeto rembg", "https://github.com/xuebinqin/DIS"),
     License("Skia e Skiko", "BSD e Apache 2.0", "pintura e filtros", "https://skia.org/"),
     License("Compose Multiplatform e Kotlin", "Apache 2.0", "interface", "https://github.com/JetBrains/compose-multiplatform"),
     License("Java Native Access 5", "Apache 2.0 ou LGPL 2.1", "integração com o Windows", "https://github.com/java-native-access/jna"),

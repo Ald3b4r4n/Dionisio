@@ -265,7 +265,8 @@ class UseTest {
             tool(Tool.RETOUCH, 60)
             s.ui { ed.retouch = r; ed.cloneSource = org.jetbrains.skia.Point(40f, 100f); ed.cloneOffset = null }
             val before = all()
-            s.drag(250 to 80 + r.ordinal * 60, 330 to 80 + r.ordinal * 60)
+            s.drag(250 to 80 + r.ordinal * 28, 330 to 80 + r.ordinal * 28)
+            s.idle()
             assertTrue(!before.contentEquals(all()), "$r")
         }
         tool(Tool.SHAPE, 4)

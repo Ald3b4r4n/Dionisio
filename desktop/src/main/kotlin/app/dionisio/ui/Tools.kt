@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -33,6 +34,7 @@ import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Colorize
 import androidx.compose.material.icons.outlined.Crop
+import androidx.compose.material.icons.outlined.DocumentScanner
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Flip
 import androidx.compose.material.icons.outlined.FormatAlignCenter
@@ -45,6 +47,7 @@ import androidx.compose.material.icons.outlined.Gesture
 import androidx.compose.material.icons.outlined.Gradient
 import androidx.compose.material.icons.outlined.HighlightAlt
 import androidx.compose.material.icons.outlined.Interests
+import androidx.compose.material.icons.outlined.LooksOne
 import androidx.compose.material.icons.outlined.PanTool
 import androidx.compose.material.icons.outlined.Title
 import androidx.compose.material.icons.outlined.ZoomIn
@@ -104,6 +107,7 @@ val Tool.icon: ImageVector
         Tool.LASSO -> Icons.Outlined.Gesture
         Tool.WAND -> Icons.Outlined.AutoFixHigh
         Tool.CROP -> Icons.Outlined.Crop
+        Tool.STRAIGHTEN -> Icons.Outlined.DocumentScanner
         Tool.PENCIL -> Icons.Outlined.Edit
         Tool.BRUSH -> Icons.Outlined.Brush
         Tool.ERASER -> Eraser
@@ -112,15 +116,16 @@ val Tool.icon: ImageVector
         Tool.PICKER -> Icons.Outlined.Colorize
         Tool.TEXT -> Icons.Outlined.Title
         Tool.SHAPE -> Icons.Outlined.Interests
+        Tool.STEP -> Icons.Outlined.LooksOne
         Tool.RETOUCH -> Icons.Outlined.BlurOn
         Tool.ZOOM -> Icons.Outlined.ZoomIn
         Tool.HAND -> Icons.Outlined.PanTool
     }
 
 private val groups = listOf(
-    listOf(Tool.SELECT, Tool.LASSO, Tool.WAND, Tool.CROP),
+    listOf(Tool.SELECT, Tool.LASSO, Tool.WAND, Tool.CROP, Tool.STRAIGHTEN),
     listOf(Tool.PENCIL, Tool.BRUSH, Tool.ERASER, Tool.FILL, Tool.GRADIENT, Tool.PICKER),
-    listOf(Tool.TEXT, Tool.SHAPE, Tool.RETOUCH),
+    listOf(Tool.TEXT, Tool.SHAPE, Tool.STEP, Tool.RETOUCH),
     listOf(Tool.ZOOM, Tool.HAND),
 )
 
@@ -128,10 +133,16 @@ private val groups = listOf(
 @Composable
 fun ToolRail(ed: Editor, modifier: Modifier = Modifier) {
     Column(modifier.width(54.dp).fillMaxHeight().background(pal.panel).padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            groups.forEachIndexed { i, g ->
-                if (i > 0) Box(Modifier.padding(vertical = 4.dp).width(24.dp).height(1.dp).background(pal.line))
-                g.forEach { t -> IconBtn(t.icon, "${t.label} (${t.key})", selected = ed.tool == t, size = 33.dp, help = t.help, side = Side.RIGHT) { ed.chooseTool(t) } }
+        BoxWithConstraints(Modifier.weight(1f)) {
+            // Em telas baixas os botões encolhem um pouco para caberem todos; só depois disso a lista rola.
+            val lines = groups.size - 1
+            val gap = if (maxHeight < 640.dp) 1.dp else 2.dp
+            val size = ((maxHeight - 7.dp * lines) / Tool.entries.size - gap).coerceIn(27.dp, 33.dp)
+            Column(Modifier.verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(gap)) {
+                groups.forEachIndexed { i, g ->
+                    if (i > 0) Box(Modifier.padding(vertical = if (size < 33.dp) 2.dp else 4.dp).width(24.dp).height(1.dp).background(pal.line))
+                    g.forEach { t -> IconBtn(t.icon, "${t.label} (${t.key})", selected = ed.tool == t, size = size, help = t.help, side = Side.RIGHT) { ed.chooseTool(t) } }
+                }
             }
         }
         Spacer(Modifier.height(8.dp))
@@ -269,6 +280,23 @@ fun OptionsBar(ed: Editor, input: CanvasInput, modifier: Modifier = Modifier) {
                 AppButton("Cortar", icon = Icons.Outlined.Check, kind = Btn.PRIMARY) { act.crop() }
                 AppButton("Cancelar", kind = Btn.GHOST) { ed.backToPreviousTool() }
             }
+            Tool.STRAIGHTEN -> {
+                val ratios = listOf("Medida da folha" to null, "A4 em pé" to 210 / 297f, "A4 deitada" to 297 / 210f, "Carta em pé" to 216 / 279f, "Folha quadrada" to 1f)
+                Text("Leve cada ponto a um canto da folha", color = pal.soft)
+                Mini("Formato da folha") { Picker(ratios, ratios.first { it.second == ed.sheetRatio }, Modifier.width(150.dp), { it.first }) { ed.sheetRatio = it.second } }
+                AppButton("Achar a folha", icon = Icons.Outlined.AutoFixHigh) {
+                    val t = tab ?: return@AppButton
+                    val q = app.dionisio.engine.Geometry.findSheet(t.state)
+                    if (q != null) t.quad = q else ed.toast("Não achei a folha sozinho: leve os pontos até os cantos")
+                    t.changed()
+                }
+                AppButton("Endireitar", icon = Icons.Outlined.Check, kind = Btn.PRIMARY) { act.straighten() }
+                AppButton("Cancelar", kind = Btn.GHOST) { ed.backToPreviousTool() }
+            }
+            Tool.STEP -> {
+                Mini("Próximo número") { NumberField(ed.stepNumber.toFloat(), 1f..999f, Modifier.width(72.dp)) { ed.stepNumber = it.roundToInt() } }
+                AppButton("Recomeçar do 1", enabled = ed.stepNumber != 1) { act.commitFloating(); ed.stepNumber = 1 }
+            }
             Tool.TEXT -> {
                 val o = ed.textStyle
                 Picker(fonts, o.font, Modifier.hint("Fonte").width(190.dp), { it }) { ed.textStyle = o.copy(font = it) }
@@ -300,7 +328,7 @@ fun OptionsBar(ed: Editor, input: CanvasInput, modifier: Modifier = Modifier) {
             Tool.HAND -> Text("Arraste para mover a visão. Com qualquer ferramenta, segure Espaço ou o botão do meio", color = pal.soft)
             else -> {}
         }
-        if (ed.tool in listOf(Tool.PENCIL, Tool.BRUSH, Tool.ERASER, Tool.SHAPE, Tool.RETOUCH)) {
+        if (ed.tool in listOf(Tool.PENCIL, Tool.BRUSH, Tool.ERASER, Tool.SHAPE, Tool.STEP, Tool.RETOUCH)) {
             Mini(if (ed.tool == Tool.SHAPE) "Contorno" else "Tamanho") {
                 // Curva quadrática: precisão nos tamanhos pequenos.
                 Slide(kotlin.math.sqrt(ed.size / Editor.MAX_SIZE.toFloat()), 0.04f..1f, Modifier.width(120.dp)) { ed.size = (it * it * Editor.MAX_SIZE).roundToInt() }
@@ -308,7 +336,8 @@ fun OptionsBar(ed: Editor, input: CanvasInput, modifier: Modifier = Modifier) {
             }
         }
         if (ed.tool == Tool.RETOUCH) {
-            if (ed.retouch != Retouch.CLONE) PercentSlide("Intensidade", ed.strength) { ed.strength = it }
+            if (ed.retouch == Retouch.RESTORE) Segmented(listOf(false to "Voltar ao começo", true to "Voltar a última mudança"), ed.restoreLast) { ed.restoreLast = it }
+            if (ed.retouch == Retouch.BLUR || ed.retouch == Retouch.PIXELATE) PercentSlide("Intensidade", ed.strength) { ed.strength = it }
             Text(ed.retouch.about, style = MaterialTheme.typography.bodySmall, color = pal.soft)
         }
         if (ed.tool in listOf(Tool.BRUSH, Tool.ERASER, Tool.FILL, Tool.GRADIENT, Tool.SHAPE)) PercentSlide("Opacidade", ed.opacity, 0.01f) { ed.opacity = it }
@@ -317,7 +346,7 @@ fun OptionsBar(ed: Editor, input: CanvasInput, modifier: Modifier = Modifier) {
             Toggle("Só área contínua", ed.contiguous) { ed.contiguous = it }
         }
         if (ed.tool == Tool.WAND) {
-            AppButton("Remover fundo da imagem", icon = Icons.Outlined.AutoFixHigh) { act.removeBackground() }
+            AppButton("Remover fundo de cor lisa", icon = Icons.Outlined.AutoFixHigh) { act.removeBackground() }
             AppButton("Cortar na seleção", enabled = tab?.selection != null) { act.crop() }
         }
         val f = tab?.floating

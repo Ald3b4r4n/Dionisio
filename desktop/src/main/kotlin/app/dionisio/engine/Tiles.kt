@@ -133,8 +133,17 @@ class Tiles private constructor(
             return Tiles(w, h, depth, arrayOfNulls(n))
         }
 
-        fun filled(w: Int, h: Int, depth: Depth, color: Int): Tiles =
-            empty(w, h, depth).edit(irect(0, 0, w, h)) { it.drawColor(color) }
+        fun filled(w: Int, h: Int, depth: Depth, color: Int): Tiles {
+            val t = empty(w, h, depth)
+            // Blocos do mesmo tamanho são idênticos: uma imagem só serve a todos.
+            val same = HashMap<Pair<Int, Int>, Image>()
+            return t.with((0 until t.count).associateWith { i ->
+                val r = t.tileRect(i)
+                same.getOrPut(r.width to r.height) {
+                    depth.surface(r.width, r.height).use { it.canvas.drawColor(color); it.makeImageSnapshot() }
+                }
+            })
+        }
 
         fun of(image: Image, depth: Depth, w: Int = image.width, h: Int = image.height, x: Int = 0, y: Int = 0): Tiles =
             empty(w, h, depth).edit(irect(x, y, x + image.width, y + image.height)) { it.drawImage(image, x.toFloat(), y.toFloat()) }

@@ -49,7 +49,10 @@ import androidx.compose.material.icons.outlined.FileOpen
 import androidx.compose.material.icons.outlined.FilterVintage
 import androidx.compose.material.icons.outlined.Flip
 import androidx.compose.material.icons.outlined.Fullscreen
+import androidx.compose.material.icons.outlined.Healing
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.PersonOutline
+import androidx.compose.material.icons.outlined.ScreenshotMonitor
 import androidx.compose.material.icons.outlined.InvertColors
 import androidx.compose.material.icons.outlined.Keyboard
 import androidx.compose.material.icons.outlined.Layers
@@ -193,6 +196,7 @@ private fun MenuBar(ed: Editor) {
             MenuRow("Novo…", Icons.Outlined.NoteAdd, "Ctrl+N", onClick = run { ed.dialog = Dialog.New })
             MenuRow("Abrir…", Icons.Outlined.FileOpen, "Ctrl+O", onClick = run(ed::openDialog))
             MenuRow("Digitalizar…", Icons.Outlined.DocumentScanner, onClick = run(act::scan))
+            MenuRow("Capturar a tela…", Icons.Outlined.ScreenshotMonitor, "F8", onClick = run { ed.dialog = Dialog.Capture })
             MenuLine()
             MenuRow("Salvar", Icons.Outlined.Save, "Ctrl+S", enabled = has, onClick = run { ed.save() })
             MenuRow("Salvar como…", Icons.Outlined.SaveAs, "Ctrl+Shift+S", enabled = has, onClick = run { act.commitAll(); ed.dialog = Dialog.Save(tab!!) })
@@ -238,7 +242,10 @@ private fun MenuBar(ed: Editor) {
             MenuRow("Inverter na vertical", enabled = has, onClick = run { act.flip(false) })
             MenuRow("Girar e inclinar…", Icons.Outlined.Transform, enabled = has, onClick = run { act.commitAll(); ed.dialog = Dialog.Transform })
             MenuLine()
-            MenuRow("Remover fundo", Icons.Outlined.AutoFixHigh, enabled = has, onClick = run(act::removeBackground))
+            MenuRow("Apagar objeto", Icons.Outlined.Healing, enabled = has, onClick = run(act::removeObjectMenu))
+            MenuRow("Endireitar documento…", Icons.Outlined.DocumentScanner, enabled = has, onClick = run { ed.chooseTool(Tool.STRAIGHTEN) })
+            MenuRow("Remover fundo", Icons.Outlined.PersonOutline, enabled = has, onClick = run(act::cutOut))
+            MenuRow("Remover fundo de cor lisa", Icons.Outlined.AutoFixHigh, enabled = has, onClick = run(act::removeBackground))
             MenuRow("Reconhecer texto (OCR)…", Icons.Outlined.TextFields, enabled = has, onClick = run { act.commitAll(); ed.dialog = Dialog.Ocr })
             MenuLine()
             Depth.entries.forEach { d -> MenuRow(d.label, checked = tab?.doc?.depth == d, enabled = has, help = d.help, onClick = run { act.convertDepth(d) }) }
@@ -396,6 +403,7 @@ private fun StartScreen(ed: Editor, modifier: Modifier) {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         HeroButton("Abrir imagem", Icons.Outlined.FileOpen, true, onClick = ed::openDialog)
                         HeroButton("Colar", Icons.Outlined.ContentPaste, false, Guide["Colar como imagem"]) { ed.actions.paste(asNew = true) }
+                        HeroButton("Capturar a tela", Icons.Outlined.ScreenshotMonitor, false) { ed.dialog = Dialog.Capture }
                         HeroButton("Converter vários", Icons.Outlined.PhotoLibrary, false) { ed.dialog = Dialog.Batch }
                     }
                 }

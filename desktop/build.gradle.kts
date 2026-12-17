@@ -18,7 +18,21 @@ kotlin {
     compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
 }
 
+// O pacote da ONNX Runtime traz binários de todos os sistemas (190 MB). Aqui ficam só as classes:
+// a DLL do Windows vem com o modelo, em codecs/windows/ia.
+val onnx: Configuration by configurations.creating
+val onnxClasses = tasks.register<Jar>("onnxClasses") {
+    archiveFileName.set("onnxruntime-classes.jar")
+    destinationDirectory.set(layout.buildDirectory.dir("onnx"))
+    from(onnx.elements.map { files -> files.map { zipTree(it) } }) {
+        include("ai/onnxruntime/**/*.class")
+        includeEmptyDirs = false
+    }
+}
+
 dependencies {
+    onnx(libs.onnxruntime)
+    implementation(files(onnxClasses))
     implementation(compose.desktop.currentOs)
     implementation(compose.material3)
     implementation(compose.materialIconsExtended)

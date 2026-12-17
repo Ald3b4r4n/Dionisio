@@ -5,13 +5,18 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.text.input.TextFieldValue
+import app.dionisio.codec.ImageFormat
 import app.dionisio.engine.Depth
 import app.dionisio.engine.Effect
+import app.dionisio.engine.FileRef
+import app.dionisio.engine.Look
 import app.dionisio.ui.AdjustPanel
 import app.dionisio.ui.Beside
 import app.dionisio.ui.Dialog
 import app.dionisio.ui.Guide
 import app.dionisio.ui.Hint
+import app.dionisio.ui.Retouch
 import app.dionisio.ui.Side
 import app.dionisio.ui.Tool
 import java.io.File
@@ -79,10 +84,35 @@ class GuideTest {
             press(1150, 985)
         }
         val tab = s.ui { ed.tab!! }
+        // Opções que só aparecem em certas situações.
+        for (r in Retouch.entries) s.ui { ed.chooseTool(Tool.RETOUCH); ed.retouch = r }.also { s.settle(2) }
+        s.ui { ed.chooseTool(Tool.TEXT) }
+        s.click(60, 60)
+        s.settle()
+        s.ui { tab.text!!.value = TextFieldValue("Oi"); ed.actions.commitText() }
+        s.ui { ed.actions.selectLayer(tab.state.layers.lastIndex) }
+        s.settle()
+        s.ui { ed.actions.openAdjust(AdjustPanel.Looks); ed.actions.look(Look.GRAY, 1f) }
+        s.idle()
+        s.ui { ed.actions.applyAdjust(Look.GRAY.label) }
+        s.idle()
+        val tune = s.ui { tab.state.layers.indexOfFirst { it.tune != null } }
+        s.ui { ed.actions.selectLayer(tune) }
+        s.settle()
+        s.ui { ed.actions.openTune(tune) }
+        s.settle()
+        s.ui { ed.actions.cancelAdjust(); ed.chooseTool(Tool.STEP) }
+        s.click(100, 100)
+        s.settle()
+        s.ui { ed.actions.commitAll(); ed.chooseTool(Tool.STRAIGHTEN) }
+        s.settle()
+        s.ui { ed.chooseTool(Tool.SELECT); ed.actions.flatten() }
+        s.settle()
+        s.ui { tab.doc.fileRef = FileRef(File("a.jpg"), ImageFormat.JPEG.id, 200_000) }
         val f = File("a.pdf")
         val dialogs = listOf(
             Dialog.New, Dialog.Save(tab), Dialog.Resize, Dialog.CanvasSize, Dialog.Transform, Dialog.ExportDoc, Dialog.Print, Dialog.Batch, Dialog.Properties, Dialog.Preferences,
-            Dialog.Shortcuts, Dialog.Ocr, Dialog.Pdf(f, 3), Dialog.Error("Aviso", "Texto"), Dialog.Unsaved(listOf(tab)) {}, Dialog.Recover(listOf(f)),
+            Dialog.Shortcuts, Dialog.Ocr, Dialog.Pdf(f, 3), Dialog.Error("Aviso", "Texto"), Dialog.Unsaved(listOf(tab)) {}, Dialog.Recover(listOf(f)), Dialog.Capture,
         )
         for (d in dialogs) {
             s.ui { ed.dialog = d }
@@ -93,8 +123,9 @@ class GuideTest {
         assertEquals(emptySet<String>(), missing.toSet())
         // Um item de cada menu e de cada janela: prova de que o percurso passou por todos.
         val sample = listOf(
-            "Sair", "Limpar a camada", "Remover fundo", "Achatar imagem", "Nitidez…", "Tela cheia", "Sobre o Dionisio", "Criar", "JPEG XL", "Método", "Posição", "Ângulo exato", "Página web", "Cópias",
-            "Adicionar…", "Memória", "Programa padrão para imagens", "Criar Word…", "Páginas", "Entendi", "Não salvar", "Recuperar", "LinkedIn", "Temperatura", "Sépia", "Só esta", "Fixar",
+            "Sair", "Limpar a camada", "Remover fundo", "Remover fundo de cor lisa", "Achatar imagem", "Nitidez…", "Tela cheia", "Sobre o Dionisio", "Criar", "JPEG XL", "Método", "Posição", "Ângulo exato", "Página web", "Cópias",
+            "Adicionar…", "Memória", "Programa padrão para imagens", "Criar Word…", "Páginas", "Entendi", "Não salvar", "Recuperar", "LinkedIn", "Temperatura", "Sépia", "Só esta", "Fixar", "Capturar a tela…", "Apagar objeto", "Endireitar documento…", "Capturar", "Uma página que rola",
+            "Pincel de desfazer", "Voltar ao começo", "Mudar o texto", "Mudar o ajuste", "Retirar este ajuste", "Próximo número", "Achar a folha", "Limitar o tamanho do arquivo",
         )
         assertEquals(emptyList(), sample - seen)
     }

@@ -16,6 +16,7 @@ import app.dionisio.engine.BrushKind
 import app.dionisio.engine.Depth
 import app.dionisio.engine.DocState
 import app.dionisio.engine.Document
+import app.dionisio.engine.Geometry
 import app.dionisio.engine.Effect
 import app.dionisio.engine.FileRef
 import app.dionisio.engine.Memory
@@ -46,6 +47,7 @@ enum class Tool(val label: String, val key: String) {
     LASSO("Seleção livre", "L"),
     WAND("Varinha mágica", "W"),
     CROP("Cortar", "C"),
+    STRAIGHTEN("Endireitar documento", "Q"),
     PENCIL("Lápis", "P"),
     BRUSH("Pincéis", "B"),
     ERASER("Borracha", "E"),
@@ -54,15 +56,18 @@ enum class Tool(val label: String, val key: String) {
     PICKER("Conta-gotas", "I"),
     TEXT("Texto", "T"),
     SHAPE("Formas", "U"),
+    STEP("Números em sequência", "N"),
     RETOUCH("Retoque", "R"),
     ZOOM("Lupa", "Z"),
     HAND("Mover a visão", "H"),
 }
 
 enum class Retouch(val label: String, val about: String) {
+    REMOVE("Apagar objeto", "Pinte por cima do que deve sumir e solte"),
     BLUR("Desfocar", "Suaviza a área pintada"),
     PIXELATE("Pixelar", "Esconde rostos, placas e textos"),
     CLONE("Clonar", "Alt + clique marca a origem"),
+    RESTORE("Pincel de desfazer", "Só onde você pintar volta a ser como era"),
 }
 
 enum class ThemeMode(val label: String) { SYSTEM("Do sistema"), LIGHT("Marfim"), DARK("Noite polar") }
@@ -91,6 +96,7 @@ sealed interface Dialog {
     data object Properties : Dialog
     data object Preferences : Dialog
     data object Shortcuts : Dialog
+    data object Capture : Dialog
     data class Pdf(val file: File, val pages: Int) : Dialog
     data class Unsaved(val tabs: List<Tab>, val then: () -> Unit) : Dialog
     data class Recover(val items: List<File>) : Dialog
@@ -129,7 +135,7 @@ class Editor(val settings: Settings, val scope: CoroutineScope) {
     var brush by mutableStateOf(BrushKind.ROUND)
     private val sizes = mutableStateListOf<Int>().apply {
         Tool.entries.forEach {
-            val default = when (it) { Tool.PENCIL -> 1; Tool.SHAPE -> 5; Tool.RETOUCH -> 60; else -> 18 }
+            val default = when (it) { Tool.PENCIL -> 1; Tool.SHAPE -> 5; Tool.RETOUCH -> 60; Tool.STEP -> 44; else -> 18 }
             add(settings.int("tamanho.${it.name}", default).coerceIn(1, MAX_SIZE))
         }
     }
@@ -145,13 +151,20 @@ class Editor(val settings: Settings, val scope: CoroutineScope) {
     var transparentSelection by mutableStateOf(false)
     var shape by mutableStateOf(ShapeKind.RECT)
     var shapeStyle by mutableStateOf(ShapeStyle())
-    var retouch by mutableStateOf(Retouch.BLUR)
+    var retouch by mutableStateOf(Retouch.REMOVE)
+
+    /** Pincel de desfazer: volta só a última mudança, em vez do começo. */
+    var restoreLast by mutableStateOf(false)
+    var stepNumber by mutableIntStateOf(1)
     var strength by mutableStateOf(0.4f)
     var cloneSource by mutableStateOf<Point?>(null)
     var cloneOffset: Point? = null
     var gradientToTransparent by mutableStateOf(false)
     var gradientRadial by mutableStateOf(false)
     var cropRatio by mutableStateOf<Float?>(null)
+
+    /** Proporção da folha endireitada; null = a medida pelos cantos. */
+    var sheetRatio by mutableStateOf<Float?>(null)
     var textStyle by mutableStateOf(TextStyleOptions())
     val customColors = mutableStateListOf<Int>().apply { addAll(settings.list("cores").mapNotNull { it.toLongOrNull(16)?.toInt() }) }
 
@@ -182,6 +195,7 @@ class Editor(val settings: Settings, val scope: CoroutineScope) {
     var measureText: ((TextEdit) -> TextLayoutResult)? = null
 
     val actions = Actions(this)
+    val capture = Capture(this)
     private val recoveryDir = File(Paths.dataDir, "recuperacao")
 
     fun toast(text: String) {
@@ -258,14 +272,18 @@ class Editor(val settings: Settings, val scope: CoroutineScope) {
         if (tool != Tool.PICKER) previousTool = tool
         tool = t
         tab?.let { tab ->
-            if (t == Tool.CROP) {
-                tab.crop = tab.selection?.bounds ?: Rect(0f, 0f, tab.state.width.toFloat(), tab.state.height.toFloat())
-                tab.selection = null
-            } else {
-                tab.crop = null
-            }
+            frameFor(tab, tab.selection?.bounds)
+            if (t == Tool.CROP || t == Tool.STRAIGHTEN) tab.selection = null
             tab.changed()
         }
+    }
+
+    /** Coloca na aba a moldura que a ferramenta atual usa: a de corte ou os quatro cantos da folha. */
+    fun frameFor(tab: Tab, area: Rect? = null) {
+        val w = tab.state.width.toFloat()
+        val h = tab.state.height.toFloat()
+        tab.crop = if (tool == Tool.CROP) area ?: Rect(0f, 0f, w, h) else null
+        tab.quad = if (tool == Tool.STRAIGHTEN) Geometry.findSheet(tab.state) ?: listOf(Point(w * 0.1f, h * 0.1f), Point(w * 0.9f, h * 0.1f), Point(w * 0.9f, h * 0.9f), Point(w * 0.1f, h * 0.9f)) else null
     }
 
     fun backToPreviousTool() = chooseTool(previousTool)
@@ -283,7 +301,7 @@ class Editor(val settings: Settings, val scope: CoroutineScope) {
             tabs += t
             current = tabs.lastIndex
         }
-        if (tool == Tool.CROP) t.crop = Rect(0f, 0f, doc.state.width.toFloat(), doc.state.height.toFloat())
+        frameFor(t)
         about = false
         Memory.hint()
         return t
@@ -386,7 +404,7 @@ class Editor(val settings: Settings, val scope: CoroutineScope) {
             fmt == null || t.state.layers.size > 1 -> dialog = Dialog.Save(t, then)
             else -> {
                 val lossless = fmt.lossless && settings.flag("semperda.${fmt.id}", false)
-                saveImage(t, ref.file, fmt, SaveOptions(settings.int("qualidade.${fmt.id}", 92), lossless, t.doc.depth == Depth.SIXTEEN), then)
+                saveImage(t, ref.file, fmt, SaveOptions(settings.int("qualidade.${fmt.id}", 92), lossless, t.doc.depth == Depth.SIXTEEN), then, ref.maxBytes)
             }
         }
     }
@@ -396,19 +414,27 @@ class Editor(val settings: Settings, val scope: CoroutineScope) {
         busy("Salvando ${file.name}…", "Não foi possível salvar", { Project.save(t.doc, state, file) }) { finishSave(t, file, Project.EXT, then) }
     }
 
-    fun saveImage(t: Tab, file: File, f: ImageFormat, o: SaveOptions, then: (() -> Unit)?) {
+    /** Com [maxBytes], o arquivo respeita esse limite; [ready] é o resultado já calculado para ele. */
+    fun saveImage(t: Tab, file: File, f: ImageFormat, o: SaveOptions, then: (() -> Unit)?, maxBytes: Long? = null, ready: Codecs.Fit? = null) {
         val state = t.state
         settings["formato"] = f.id
-        settings["qualidade.${f.id}"] = "${o.quality}"
-        settings["semperda.${f.id}"] = "${o.lossless}"
+        if (maxBytes == null) {
+            settings["qualidade.${f.id}"] = "${o.quality}"
+            settings["semperda.${f.id}"] = "${o.lossless}"
+        }
         busy("Salvando ${file.name}…", "Não foi possível salvar", {
-            Codecs.save(state, t.doc.depth, t.doc.dpi, file, f, o)
+            if (maxBytes == null) {
+                Codecs.save(state, t.doc.depth, t.doc.dpi, file, f, o)
+            } else {
+                val fit = ready ?: Codecs.fit(state, t.doc.depth, t.doc.dpi, f, o, maxBytes) ?: throw CodecException("A imagem não cabe em ${Format.bytes(maxBytes)}. Escolha um limite maior.")
+                Codecs.atomicWrite(file) { it.writeBytes(fit.bytes) }
+            }
             file.length()
-        }) { finishSave(t, file, f.id, then, " · ${Format.bytes(it)}") }
+        }) { finishSave(t, file, f.id, then, " · ${Format.bytes(it)}", maxBytes) }
     }
 
-    private fun finishSave(t: Tab, file: File, id: String, then: (() -> Unit)?, extra: String = "") {
-        t.doc.fileRef = FileRef(file, id)
+    private fun finishSave(t: Tab, file: File, id: String, then: (() -> Unit)?, extra: String = "", maxBytes: Long? = null) {
+        t.doc.fileRef = FileRef(file, id, maxBytes)
         t.doc.markSaved()
         t.changed()
         dropRecovery(t)

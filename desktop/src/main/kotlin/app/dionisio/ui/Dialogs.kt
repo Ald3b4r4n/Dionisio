@@ -50,6 +50,7 @@ import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.dionisio.codec.CodecException
 import app.dionisio.codec.Codecs
 import app.dionisio.codec.ImageFormat
 import app.dionisio.codec.Project
@@ -117,6 +118,7 @@ fun Dialogs(ed: Editor) {
                 Dialog.Batch -> BatchSheet(ed)
                 Dialog.Preferences -> PreferencesSheet(ed)
                 Dialog.Shortcuts -> ShortcutsSheet(ed)
+                Dialog.Capture -> CaptureSheet(ed)
                 else -> if (t != null) when (d) {
                     Dialog.Resize -> ResizeSheet(ed, t)
                     Dialog.CanvasSize -> CanvasSizeSheet(ed, t)
@@ -218,34 +220,51 @@ private fun SaveSheet(ed: Editor, d: Dialog.Save) {
     val t = d.tab
     val st = t.state
     val start = ImageFormat.byId(t.doc.fileRef?.formatId ?: ed.settings["formato"].ifEmpty { null })
-    // Com camadas, o projeto é a escolha que não perde nada.
-    var project by remember { mutableStateOf(st.layers.size > 1) }
+    val extras = st.layers.count { !it.plain }
+    // Com camadas, o projeto é a escolha que não perde nada. Numa foto aberta que só ganhou textos e ajustes, vale o formato dela.
+    var project by remember { mutableStateOf(st.layers.size > 1 && (start == null || t.doc.fileRef == null || st.layers.size - extras > 1)) }
     var f by remember { mutableStateOf(start ?: ImageFormat.PNG) }
     var quality by remember(f) { mutableIntStateOf(ed.settings.int("qualidade.${f.id}", 92)) }
     var lossless by remember(f) { mutableStateOf(f.lossless && ed.settings.flag("semperda.${f.id}", false)) }
     var deep by remember { mutableStateOf(true) }
     val sixteen = t.doc.depth == Depth.SIXTEEN && f.maxBits > 8
     val options = SaveOptions(quality, lossless, sixteen && deep)
-    val size by produceState<Result<Long>?>(null, f, options, project) {
+    var limited by remember { mutableStateOf(t.doc.fileRef?.maxBytes != null) }
+    var limit by remember { mutableIntStateOf(t.doc.fileRef?.maxBytes?.let { (it / 1000).toInt() } ?: ed.settings.int("limite.kb", 200)) }
+    var mega by remember { mutableStateOf(limit >= 1000) }
+    // 1 KB = 1000 bytes: cabe tanto em sites que contam assim quanto nos que contam 1024.
+    val max = if (limited && f.quality && !project) limit * 1000L else null
+    val size by produceState<Result<Pair<Long, Codecs.Fit?>>?>(null, f, options, project, max) {
         value = null
         if (project) return@produceState
-        delay(400)
-        value = withContext(Dispatchers.IO) { runCatching { runInterruptible { Codecs.measure(st, t.doc.depth, t.doc.dpi, f, options) } } }
+        delay(if (max == null) 400 else 700)
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                runInterruptible {
+                    if (max == null) Codecs.measure(st, t.doc.depth, t.doc.dpi, f, options) to null
+                    else (Codecs.fit(st, t.doc.depth, t.doc.dpi, f, options, max) ?: throw CodecException("A imagem não cabe nesse limite. Aumente um pouco.")).let { it.bytes.size.toLong() to it }
+                }
+            }
+        }
     }
+    val fit = size?.getOrNull()?.second
     Sheet("Salvar como", 760.dp, { ed.dialog = null }, buttons = {
         val text = when {
             project -> "Projeto editável do Dionisio"
-            size == null -> "Calculando o tamanho…"
-            size!!.isSuccess -> "Tamanho do arquivo: ${Format.bytes(size!!.getOrThrow())}"
+            size == null -> if (max == null) "Calculando o tamanho…" else "Procurando a melhor qualidade que cabe…"
+            size!!.isSuccess -> "Tamanho do arquivo: ${Format.bytes(size!!.getOrThrow().first)}" + (fit?.let { " · qualidade ${it.quality}" } ?: "")
             else -> size!!.exceptionOrNull()?.message ?: "Não foi possível calcular o tamanho"
         }
         Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = if (size?.isFailure == true) pal.danger else pal.soft, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Cancel(ed)
-        Primary(ed, "Salvar…", help = Guide["Gravar o arquivo"]) {
+        Primary(ed, "Salvar…", max == null || fit != null, Guide["Gravar o arquivo"]) {
             val ext = if (project) Project.EXT else f.ext
             val file = ed.pickSave("Salvar como", ed.baseName(t), ext) ?: return@Primary
             ed.dialog = null
-            if (project) ed.saveProject(t, file, d.then) else ed.saveImage(t, file, f, options, d.then)
+            if (project) ed.saveProject(t, file, d.then) else {
+                if (max != null) ed.settings["limite.kb"] = "$limit"
+                ed.saveImage(t, file, f, options, d.then, max, fit)
+            }
         }
     }) {
         Choice(project, Modifier.fillMaxWidth(), "Projeto do Dionisio", onClick = { project = true }) {
@@ -254,15 +273,48 @@ private fun SaveSheet(ed: Editor, d: Dialog.Save) {
         }
         FormatGrid(f.takeIf { !project }) { f = it; project = false }
         if (!project) {
-            QualityRows(f, quality, lossless, { quality = it }, { lossless = it })
+            if (f.quality) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Toggle("Limitar o tamanho do arquivo", limited, Modifier.weight(1f), "Acha sozinho a melhor qualidade que cabe no limite") { limited = it }
+                if (limited) {
+                    NumberField(if (mega) limit / 1000f else limit.toFloat(), (if (mega) 0.1f else 5f)..(if (mega) 100f else 99_000f), Modifier.width(96.dp), decimals = if (mega) 1 else 0) { limit = (if (mega) it * 1000 else it).roundToInt() }
+                    Segmented(listOf(false to "KB", true to "MB"), mega, help = { Guide["Limitar o tamanho do arquivo"] }) {
+                        // Trocar a unidade mantém o número digitado: 2 KB vira 2 MB.
+                        if (it != mega) limit = (if (it) limit * 1000L else limit / 1000L).coerceIn(5, 100_000).toInt()
+                        mega = it
+                    }
+                }
+            }
+            if (max == null) QualityRows(f, quality, lossless, { quality = it }, { lossless = it })
             if (sixteen) Toggle("Manter 16 bits por canal", deep, Modifier.fillMaxWidth(), "Mais tons nos degradês e margem para novos ajustes") { deep = it }
             val notes = listOfNotNull(
-                "As ${st.layers.size} camadas serão juntadas neste arquivo.".takeIf { st.layers.size > 1 },
+                (if (st.layers.size - extras > 1) "As ${st.layers.size} camadas serão juntadas neste arquivo." else "Textos e ajustes passam a fazer parte da imagem. Para mudá-los outro dia, salve também como projeto.").takeIf { st.layers.size > 1 },
+                fit?.takeIf { it.width != st.width || it.height != st.height }?.let { "Para caber, o arquivo terá ${it.width} × ${it.height} px. A imagem aberta continua com o tamanho atual." },
                 "${f.label} não guarda transparência: as áreas vazias ficam brancas.".takeIf { !f.alpha && !st.layers.any { it.background && it.visible } },
                 "O documento tem 16 bits e ${f.label} grava 8.".takeIf { t.doc.depth == Depth.SIXTEEN && f.maxBits == 8 },
             )
             if (notes.isNotEmpty()) Text(notes.joinToString(" "), style = MaterialTheme.typography.bodySmall, color = pal.soft)
         }
+    }
+}
+
+// ---- Captura de tela
+
+@Composable
+private fun CaptureSheet(ed: Editor) {
+    var kind by remember { mutableStateOf(CaptureKind.PART) }
+    var wait by remember { mutableIntStateOf(0) }
+    Sheet("Capturar a tela", 520.dp, { ed.dialog = null }, buttons = {
+        Text("O Dionisio se esconde sozinho durante a captura", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = pal.soft)
+        Cancel(ed)
+        Primary(ed, "Capturar") { ed.capture.start(kind, wait) }
+    }) {
+        CaptureKind.entries.forEach { k ->
+            Choice(k == kind, Modifier.fillMaxWidth(), k.label, k.help, { kind = k }) {
+                Text(k.label, style = MaterialTheme.typography.labelLarge)
+                Text(k.about, style = MaterialTheme.typography.labelSmall, color = pal.soft)
+            }
+        }
+        LabeledRow("Esperar antes") { Segmented(listOf(0 to "Não", 3 to "3 s", 5 to "5 s", 10 to "10 s"), wait, help = { Guide["Esperar antes"] }) { wait = it } }
     }
 }
 

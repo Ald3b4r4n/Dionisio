@@ -25,11 +25,22 @@ class Selection(val path: Path, val rect: Rect?) {
 }
 
 /** Caixa de texto em edição, em coordenadas do documento. */
-class TextEdit(x: Float, y: Float, w: Float) {
+class TextEdit(
+    x: Float,
+    y: Float,
+    w: Float,
+    /** Camada de texto em edição; null = texto novo. */
+    val layer: Long? = null,
+    /** Estado com a camada ainda visível, para desistir da edição. */
+    val from: DocState? = null,
+) {
     var x by mutableFloatStateOf(x)
     var y by mutableFloatStateOf(y)
     var w by mutableFloatStateOf(w)
     var value by mutableStateOf(TextFieldValue())
+
+    /** Como estava ao começar a edição, para saber se algo mudou. */
+    var before: Any? = null
 }
 
 /** Documento aberto numa aba: visualização, seleção e objeto solto. */
@@ -51,6 +62,9 @@ class Tab(val doc: Document) {
     var floatLabel = ""
     var text by mutableStateOf<TextEdit?>(null)
     var crop by mutableStateOf<Rect?>(null)
+
+    /** Cantos da folha a endireitar: superior esquerdo, superior direito, inferior direito, inferior esquerdo. */
+    var quad by mutableStateOf<List<Point>?>(null)
     var polygon by mutableStateOf<List<Point>>(emptyList())
 
     /** Desenho temporário sobre a camada ativa (degradê em andamento). */

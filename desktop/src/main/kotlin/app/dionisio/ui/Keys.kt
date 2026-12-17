@@ -19,7 +19,7 @@ val shortcutList: List<Pair<String, List<Pair<String, String>>>> = listOf(
     ),
     "Arquivo" to listOf(
         "Ctrl+N" to "Novo", "Ctrl+O" to "Abrir", "Ctrl+S" to "Salvar", "Ctrl+Shift+S" to "Salvar como", "Ctrl+E" to "Exportar PDF, Word…",
-        "Ctrl+P" to "Imprimir", "Ctrl+W" to "Fechar", "Ctrl+Tab" to "Próxima imagem",
+        "Ctrl+P" to "Imprimir", "Ctrl+W" to "Fechar", "Ctrl+Tab" to "Próxima imagem", "F8" to "Capturar a tela",
     ),
     "Edição" to listOf(
         "Ctrl+Z / Ctrl+Y" to "Desfazer e refazer", "Ctrl+X, C, V" to "Recortar, copiar e colar", "Ctrl+Shift+C" to "Copiar todas as camadas",
@@ -74,6 +74,7 @@ class Keys(private val ed: Editor, private val input: CanvasInput) {
         when (e.key) {
             Key.F1 -> ed.dialog = Dialog.Shortcuts
             Key.F7 -> ed.togglePanel()
+            Key.F8 -> if (act.adjust == null) ed.dialog = Dialog.Capture
             Key.F11 -> if (t != null) ed.fullscreen = !ed.fullscreen
             else -> return t != null && !e.isAltPressed && act.adjust == null && plain(e, t)
         }
@@ -91,7 +92,7 @@ class Keys(private val ed: Editor, private val input: CanvasInput) {
                 t.polygon = emptyList()
                 t.changed()
             }
-            t.crop != null -> ed.backToPreviousTool()
+            t.crop != null || t.quad != null -> ed.backToPreviousTool()
             t.selection != null -> act.deselect()
             ed.fullscreen -> ed.fullscreen = false
             else -> return false
@@ -167,6 +168,7 @@ class Keys(private val ed: Editor, private val input: CanvasInput) {
             Key.Enter, Key.NumPadEnter -> when {
                 t.polygon.isNotEmpty() -> input.finishPolygon(t)
                 t.crop != null -> act.crop()
+                t.quad != null -> act.straighten()
                 else -> act.commitFloating()
             }
             Key.LeftBracket, Key.Minus -> ed.size -= max(1, ed.size / 10)
@@ -187,7 +189,7 @@ class Keys(private val ed: Editor, private val input: CanvasInput) {
 
     private companion object {
         val toolKeys = mapOf(
-            Tool.SELECT to Key.S, Tool.LASSO to Key.L, Tool.WAND to Key.W, Tool.CROP to Key.C, Tool.PENCIL to Key.P, Tool.BRUSH to Key.B, Tool.ERASER to Key.E,
+            Tool.SELECT to Key.S, Tool.LASSO to Key.L, Tool.WAND to Key.W, Tool.CROP to Key.C, Tool.STRAIGHTEN to Key.Q, Tool.STEP to Key.N, Tool.PENCIL to Key.P, Tool.BRUSH to Key.B, Tool.ERASER to Key.E,
             Tool.FILL to Key.F, Tool.GRADIENT to Key.G, Tool.PICKER to Key.I, Tool.TEXT to Key.T, Tool.SHAPE to Key.U, Tool.RETOUCH to Key.R, Tool.ZOOM to Key.Z, Tool.HAND to Key.H,
         )
     }

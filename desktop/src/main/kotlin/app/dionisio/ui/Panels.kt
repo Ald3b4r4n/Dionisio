@@ -27,10 +27,13 @@ import androidx.compose.material.icons.automirrored.outlined.Undo
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.FilterVintage
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.SwapHoriz
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.VerticalAlignBottom
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
@@ -245,7 +248,8 @@ private fun LayerSection(ed: Editor, tab: Tab) {
             IconBtn(Icons.Outlined.DeleteOutline, "Excluir camada", side = Side.LEFT, size = 28.dp, iconSize = 18.dp, enabled = st.layers.size > 1) { act.deleteLayer() }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Picker(LayerBlend.entries, st.layer.blend, Modifier.hint("Modo de mistura", side = Side.LEFT).width(112.dp), { it.label }, help = { it.help }) { act.blend(it) }
+            if (st.layer.tune != null) Text("Força", Modifier.width(112.dp), style = MaterialTheme.typography.bodySmall, color = pal.soft)
+            else Picker(LayerBlend.entries, st.layer.blend, Modifier.hint("Modo de mistura", side = Side.LEFT).width(112.dp), { it.label }, help = { it.help }) { act.blend(it) }
             var last by remember { mutableFloatStateOf(st.layer.opacity) }
             Slide(st.layer.opacity, 0f..1f, Modifier.weight(1f).hint("Opacidade da camada", side = Side.LEFT), onDone = { act.layerOpacity(last, true) }) {
                 last = it
@@ -261,16 +265,24 @@ private fun LayerSection(ed: Editor, tab: Tab) {
 private fun LayerRow(ed: Editor, tab: Tab, l: Layer, i: Int, on: Boolean) {
     var name by remember(l.id) { mutableStateOf<String?>(null) }
     var lastClick by remember { mutableStateOf(0L) }
+    // Duplo clique: textos e ajustes reabrem; camadas comuns mudam de nome.
+    fun edit(): Unit? = when {
+        l.tune != null -> ed.actions.openTune(i)
+        l.text != null -> ed.actions.editText(i)
+        else -> null
+    }
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp)).background(if (on) pal.ice else pal.card).border(1.dp, if (on) pal.accent.copy(alpha = 0.6f) else pal.line, RoundedCornerShape(9.dp)).clickable {
             val now = System.currentTimeMillis()
-            if (on && now - lastClick < 400) name = l.name
+            if (on && now - lastClick < 400) edit() ?: run { name = l.name }
             lastClick = now
             ed.actions.selectLayer(i)
         }.padding(5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Thumb(tab, l.tiles, 46.dp)
+        if (l.tune == null) Thumb(tab, l.tiles, 46.dp) else Box(Modifier.size(46.dp, 34.5.dp).clip(RoundedCornerShape(5.dp)).background(pal.ice).border(1.dp, pal.line, RoundedCornerShape(5.dp)), contentAlignment = Alignment.Center) {
+            Icon(if (l.tune.look == null) Icons.Outlined.Tune else Icons.Outlined.FilterVintage, null, Modifier.size(19.dp), tint = pal.accent)
+        }
         Spacer(Modifier.width(9.dp))
         val n = name
         if (n != null) {
@@ -283,12 +295,15 @@ private fun LayerRow(ed: Editor, tab: Tab, l: Layer, i: Int, on: Boolean) {
         } else {
             Column(Modifier.weight(1f)) {
                 Text(l.name, maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (l.visible) pal.ink else pal.faint)
-                if (l.blend != LayerBlend.NORMAL || l.opacity < 1f) Text(
-                    listOfNotNull(l.blend.label.takeIf { l.blend != LayerBlend.NORMAL }, "${(l.opacity * 100).roundToInt()}%".takeIf { l.opacity < 1f }).joinToString(" · "),
+                if (!l.plain || l.blend != LayerBlend.NORMAL || l.opacity < 1f) Text(
+                    listOfNotNull(
+                        "Texto".takeIf { l.text != null }, (if (l.tune?.masked == true) "Ajuste em parte" else "Ajuste").takeIf { l.tune != null },
+                        l.blend.label.takeIf { l.blend != LayerBlend.NORMAL }, "${(l.opacity * 100).roundToInt()}%".takeIf { l.opacity < 1f }).joinToString(" · "),
                     style = MaterialTheme.typography.labelSmall, color = pal.soft,
                 )
             }
         }
+        if (!l.plain) IconBtn(Icons.Outlined.Edit, if (l.tune != null) "Mudar o ajuste" else "Mudar o texto", side = Side.LEFT, size = 28.dp, iconSize = 16.dp, tint = pal.soft) { edit() }
         IconBtn(if (l.visible) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff, if (l.visible) "Ocultar" else "Mostrar", side = Side.LEFT, size = 28.dp, iconSize = 17.dp, tint = pal.soft) {
             ed.actions.editLayer(i, if (l.visible) "Ocultar camada" else "Mostrar camada") { it.copy(visible = !it.visible) }
         }
@@ -327,13 +342,26 @@ private fun AdjustView(ed: Editor, tab: Tab, panel: AdjustPanel) {
     val title = when (panel) { AdjustPanel.Color -> "Cor e luz"; AdjustPanel.Looks -> "Filtros"; is AdjustPanel.Fx -> panel.effect.label }
     Column(Modifier.fillMaxSize().padding(16.dp)) {
         Text(title, style = MaterialTheme.typography.headlineSmall)
-        Text(if (tab.selection != null) "Aplica só na seleção da camada ativa" else "Aplica na camada \"${tab.state.layer.name}\"", style = MaterialTheme.typography.bodySmall, color = pal.soft)
-        Spacer(Modifier.height(14.dp))
+        Text(
+            when {
+                act.tuned != null -> "Mudando um ajuste já guardado"
+                act.layered -> if (tab.selection != null) "Vale só na seleção, sem alterar a foto" else "Vale em tudo o que está abaixo, sem alterar a foto"
+                tab.selection != null -> "Aplica só na seleção da camada ativa"
+                else -> "Aplica na camada \"${tab.state.layer.name}\""
+            },
+            style = MaterialTheme.typography.bodySmall, color = pal.soft,
+        )
+        Spacer(Modifier.height(12.dp))
+        if (panel !is AdjustPanel.Fx) {
+            if (act.tuned == null) Toggle("Guardar como ajuste à parte", act.asLayer, Modifier.fillMaxWidth()) { act.chooseAsLayer(it) }
+            else AppButton("Retirar este ajuste", icon = Icons.Outlined.DeleteOutline) { act.removeTune() }
+            Spacer(Modifier.height(12.dp))
+        }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             when (panel) {
                 AdjustPanel.Color -> {
                     label = "Cor e luz"
-                    var a by remember { mutableStateOf(Adjust()) }
+                    var a by remember { mutableStateOf(act.tuned?.tune?.adjust ?: Adjust()) }
                     fun set(n: Adjust) {
                         a = n
                         act.colors(n)
@@ -351,10 +379,10 @@ private fun AdjustView(ed: Editor, tab: Tab, panel: AdjustPanel) {
                     AppButton("Restaurar", kind = Btn.GHOST, enabled = !a.isIdentity) { set(Adjust()) }
                 }
                 AdjustPanel.Looks -> {
-                    var look by remember { mutableStateOf<Look?>(null) }
-                    var k by remember { mutableFloatStateOf(1f) }
+                    var look by remember { mutableStateOf(act.tuned?.tune?.look) }
+                    var k by remember { mutableFloatStateOf(act.tuned?.tune?.strength ?: 1f) }
                     val base = act.adjustBase
-                    val small = remember(base) { base?.layer?.tiles?.let { sample(it) } }
+                    val small = remember(base) { base?.let { b -> sample(b.layers[b.target].tiles) } }
                     for (row in Look.entries.chunked(2)) Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                         row.forEach { l ->
                             Choice(look == l, Modifier.weight(1f), l.label, l.help, { look = l; label = l.label; act.look(l, k) }) {
@@ -393,13 +421,19 @@ private fun sample(t: Tiles): SkImage {
     }
 }
 
-/** Histograma de uma amostra da camada, com os três canais sobrepostos. */
+/** Histograma de uma amostra da imagem, com os três canais sobrepostos. */
 @Composable
 private fun Histogram(tab: Tab) {
     var data by remember { mutableStateOf<Array<IntArray>?>(null) }
     LaunchedEffect(tab.version) {
         delay(60)
-        data = sample(tab.state.layer.tiles).use { Filters.histogram(it) }
+        val s = tab.state
+        val k = min(1f, 220f / max(s.width, s.height))
+        data = Depth.EIGHT.surface(max(1, (s.width * k).roundToInt()), max(1, (s.height * k).roundToInt())).use { f ->
+            f.canvas.scale(k, k)
+            s.draw(f.canvas, LINEAR)
+            f.makeImageSnapshot().use { Filters.histogram(it) }
+        }
     }
     val p = pal
     Canvas(Modifier.hint("Gráfico de tons", side = Side.LEFT).fillMaxWidth().height(74.dp).clip(RoundedCornerShape(8.dp)).background(p.card).border(1.dp, p.line, RoundedCornerShape(8.dp))) {

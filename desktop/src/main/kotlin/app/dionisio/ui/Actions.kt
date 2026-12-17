@@ -6,7 +6,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asComposeCanvas
 import androidx.compose.ui.text.TextPainter
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import app.dionisio.codec.Codecs
+import app.dionisio.codec.Cutout
 import app.dionisio.codec.ImageFormat
 import app.dionisio.codec.SaveOptions
 import app.dionisio.codec.WinBridge
@@ -21,13 +24,17 @@ import app.dionisio.engine.Filters
 import app.dionisio.engine.Floating
 import app.dionisio.engine.Flood
 import app.dionisio.engine.Geometry
+import app.dionisio.engine.Heal
 import app.dionisio.engine.ImageObject
 import app.dionisio.engine.Layer
 import app.dionisio.engine.LayerBlend
 import app.dionisio.engine.Look
 import app.dionisio.engine.Memory
 import app.dionisio.engine.Resample
+import app.dionisio.engine.StepObject
+import app.dionisio.engine.TextBlock
 import app.dionisio.engine.Tiles
+import app.dionisio.engine.Tune
 import app.dionisio.engine.drawColor
 import app.dionisio.engine.imageFromArgb
 import app.dionisio.engine.irect
@@ -66,6 +73,9 @@ import org.jetbrains.skia.IRect
 import org.jetbrains.skia.Image
 import org.jetbrains.skia.Matrix33
 import org.jetbrains.skia.Paint
+import org.jetbrains.skia.PaintMode
+import org.jetbrains.skia.PaintStrokeCap
+import org.jetbrains.skia.PaintStrokeJoin
 import org.jetbrains.skia.Path
 import org.jetbrains.skia.PathOp
 import org.jetbrains.skia.Point
@@ -81,6 +91,40 @@ class Actions(private val ed: Editor) {
     // ---- Objeto solto, seleção e texto
 
     /** Fixa na camada tudo o que ainda está solto: texto, forma, colagem, polígono. */
+    private fun activate(t: Tab, i: Int) {
+        if (i == t.state.active) return
+        // Trocar de camada não entra no histórico nem marca o arquivo como alterado.
+        val clean = !t.doc.dirty
+        t.doc.preview(t.state.copy(active = i))
+        if (clean) t.doc.markSaved()
+        t.changed()
+    }
+
+    /** Camadas de ajuste não têm pixels: a operação passa para a camada de imagem abaixo delas. */
+    private fun onPixels(t: Tab): Boolean {
+        activate(t, t.state.target)
+        if (t.state.layer.tune == null) return true
+        ed.toast("Crie uma camada comum para pintar: esta só guarda um ajuste")
+        return false
+    }
+
+    /** Prepara a camada para receber pixels, avisando quando um texto vai virar desenho. */
+    fun ready(t: Tab): Boolean {
+        if (!onPixels(t)) return false
+        if (t.state.layer.text != null) ed.toast("Este texto virou desenho. Desfaça (Ctrl+Z) para voltar a editar as letras")
+        return true
+    }
+
+    /** Antes de um desenho novo: passa para cima dos ajustes. Devolve o estado a que desfazer volta. */
+    fun onTop(t: Tab): DocState {
+        val from = t.state
+        t.doc.preview(from.drawing(t.doc.depth))
+        return from
+    }
+
+    /** Antes de mexer na foto: sai da camada de desenho quando não há desenho em [area]. */
+    fun onPhoto(t: Tab, area: IRect = region(t)) = activate(t, t.state.photoAt(area))
+
     fun commitAll() {
         val t = tab ?: return
         cancelAdjust()
@@ -104,9 +148,10 @@ class Actions(private val ed: Editor) {
     fun cancelFloating(): Boolean {
         val t = tab ?: return false
         when {
-            t.text != null -> t.text = null
+            t.text != null -> dropText(t)
             t.polygon.isNotEmpty() -> t.polygon = emptyList()
             t.floating != null -> {
+                (t.floating as? StepObject)?.let { ed.stepNumber = it.number }
                 t.floating = null
                 t.floatFrom?.let { t.doc.preview(it) }
                 t.floatFrom = null
@@ -163,6 +208,8 @@ class Actions(private val ed: Editor) {
     fun lift(copy: Boolean) {
         val t = tab ?: return
         if (t.selection == null) return
+        onPhoto(t)
+        if (!ready(t)) return
         val r = region(t)
         var img = cut(t, r) { t.state.layer.tiles.draw(it, visible = r) }
         if (ed.transparentSelection) img = withoutColor(img, ed.color2)
@@ -190,6 +237,8 @@ class Actions(private val ed: Editor) {
             t.floatFrom = null
         } else {
             t.selection ?: return
+            onPhoto(t)
+            if (!ready(t)) return
             t.doc.commit("Excluir", erased(t))
         }
         t.changed()
@@ -199,6 +248,7 @@ class Actions(private val ed: Editor) {
     fun clearImage() {
         val t = tab ?: return
         commitAll()
+        if (!ready(t)) return
         t.doc.commit("Limpar", erased(t))
         t.changed()
     }
@@ -235,28 +285,83 @@ class Actions(private val ed: Editor) {
         setSelection(Path.makeCombining(Path.Rect(all(t)), sel.path, PathOp.DIFFERENCE)?.takeIf { !it.isEmpty }, null)
     }
 
+    /** Texto visível sob o ponto, o de cima primeiro. */
+    fun textAt(t: Tab, p: Point): Int? = t.state.layers.indices.reversed().firstOrNull { i -> t.state.layers[i].let { it.visible && it.text?.contains(p.x, p.y, 4f / t.zoom) == true } }
+
+    /** Reabre um texto já colocado, com a fonte, o tamanho e a cor dele. */
+    fun editText(i: Int) {
+        val t = tab ?: return
+        ed.chooseTool(Tool.TEXT)
+        commitAll()
+        val from = t.state
+        val l = from.layers.getOrNull(i) ?: return
+        val b = l.text ?: return
+        ed.textStyle = TextStyleOptions(b.font, b.size.roundToInt().coerceAtLeast(1), b.bold, b.italic, b.underline, b.strike, b.align, b.back != null)
+        ed.color1 = b.color
+        b.back?.let { ed.color2 = it }
+        // A camada some enquanto a caixa de edição mostra o texto no lugar dela.
+        t.transient = true
+        t.doc.preview(from.withLayer(l.copy(visible = false), i))
+        t.text = TextEdit(b.x, b.y, b.w, l.id, from).also {
+            it.value = TextFieldValue(b.text, TextRange(b.text.length))
+            it.before = textKey(it)
+        }
+        t.changed()
+    }
+
+    private fun textKey(e: TextEdit): Any = listOf(e.x, e.y, e.w, e.value.text, ed.textStyle, ed.color1, ed.color2.takeIf { ed.textStyle.background })
+
+    private fun dropText(t: Tab) {
+        t.text?.from?.let {
+            t.doc.preview(it)
+            t.transient = false
+        }
+        t.text = null
+        t.changed()
+    }
+
+    private fun textName(s: String) = s.trim().lines().first().let { if (it.length > 26) it.take(25) + "…" else it }
+
     fun commitText() {
         val t = tab ?: return
         val e = t.text ?: return
+        val from = e.from ?: t.state
+        val i = from.layers.indexOfFirst { it.id == e.layer }
         if (e.value.text.isBlank()) {
-            t.text = null
+            dropText(t)
+            if (i >= 0 && from.layers.size > 1) {
+                t.doc.commit("Excluir texto", from.copy(layers = from.layers.edited { it.removeAt(i) }, active = if (from.active > i) from.active - 1 else from.active.coerceAtMost(from.layers.size - 2)), from)
+                t.changed()
+            }
             return
         }
+        if (i >= 0 && textKey(e) == e.before) return dropText(t)
         val layout = ed.measureText?.invoke(e) ?: return
-        t.text = null
+        val o = ed.textStyle
         val h = layout.size.height.toFloat()
         // Margem para itálicos e acentos que passam da caixa.
-        val pad = ed.textStyle.size * 0.5f
+        val pad = o.size * 0.5f
         val area = Rect(e.x - pad, e.y - pad, e.x + e.w + pad, e.y + h + pad).roundOut()
-        val next = t.state.withTiles(t.state.layer.tiles.edit(area) { c ->
-            t.selection?.let { c.clipPath(it.path, it.rect == null) }
+        val tiles = Tiles.empty(from.width, from.height, t.doc.depth).edit(area) { c ->
             c.save()
             c.translate(e.x, e.y)
-            if (ed.textStyle.background) c.drawRect(Rect(0f, 0f, e.w, h), Paint().apply { color = ed.color2 })
+            if (o.background) c.drawRect(Rect(0f, 0f, e.w, h), Paint().apply { color = ed.color2 })
             TextPainter.paint(c.asComposeCanvas(), layout)
             c.restore()
-        })
-        t.doc.commit("Texto", next)
+        }
+        val block = TextBlock(e.x, e.y, e.w, h, e.value.text, o.font, o.size.toFloat(), o.bold, o.italic, o.underline, o.strike, o.align, ed.color1, ed.color2.takeIf { o.background })
+        val next = if (i >= 0) {
+            val l = from.layers[i]
+            from.withLayer(l.copy(tiles = tiles, text = block, name = if (l.name == textName(l.text!!.text)) textName(block.text) else l.name), i)
+        } else {
+            // Acima da camada ativa e dos ajustes dela, sem tomar o lugar de camada ativa: a pintura segue na imagem.
+            var at = from.active + 1
+            while (at < from.layers.size && !from.layers[at].plain) at++
+            from.copy(layers = from.layers.edited { it.add(at, Layer(Layer.newId(), textName(block.text), tiles, text = block)) })
+        }
+        t.text = null
+        t.transient = false
+        t.doc.commit(if (i >= 0) "Editar texto" else "Texto", next, from)
         t.changed()
     }
 
@@ -266,7 +371,10 @@ class Actions(private val ed: Editor) {
         val t = tab ?: return
         if (adjust != null) return cancelAdjust()
         if (cancelFloating()) return
+        val step = t.doc.undoLabel?.removePrefix(STEP)?.toIntOrNull()
         if (t.doc.undo()) afterHistory(t)
+        // A contagem volta junto com o número desfeito.
+        if (step != null) ed.stepNumber = step
     }
 
     fun redo() {
@@ -285,7 +393,7 @@ class Actions(private val ed: Editor) {
 
     private fun afterHistory(t: Tab) {
         t.selection = null
-        if (t.crop != null) t.crop = all(t)
+        ed.frameFor(t)
         t.clampPan()
         t.changed()
     }
@@ -322,6 +430,10 @@ class Actions(private val ed: Editor) {
     fun copy(merged: Boolean = false) {
         val t = tab ?: return
         commitText()
+        if (!merged && t.floating == null) {
+            onPhoto(t)
+            if (!onPixels(t)) return
+        }
         val f = t.floating
         runCatching {
             val img = if (f != null && !merged) {
@@ -385,9 +497,10 @@ class Actions(private val ed: Editor) {
         }
         commitAll()
         ed.chooseTool(Tool.SELECT)
-        val from = t.state
+        if (!ready(t)) return
+        val from = onTop(t)
         if (img.width > from.width || img.height > from.height) {
-            t.doc.preview(Geometry.canvas(from, max(img.width, from.width), max(img.height, from.height), 0, 0, ed.color2 or OPAQUE))
+            t.doc.preview(Geometry.canvas(t.state, max(img.width, from.width), max(img.height, from.height), 0, 0, ed.color2 or OPAQUE))
         }
         // Canto visível da tela, para a colagem aparecer onde a pessoa está olhando.
         val p = t.toDoc(Offset(24f, 24f))
@@ -405,9 +518,10 @@ class Actions(private val ed: Editor) {
         commitAll()
         val s = t.state
         ed.busy("$label…", work = { op(s) }) { next ->
-            t.doc.commit(label, next, s)
+            t.doc.commit(label, next, s, moved = true)
+            if (s.layers.count { it.text != null } > next.layers.count { it.text != null }) ed.toast("Os textos viraram desenho com esta mudança. Ctrl+Z volta a deixá-los editáveis")
             t.selection = null
-            if (t.crop != null) t.crop = all(t)
+            ed.frameFor(t)
             if (refit) t.fit() else t.clampPan()
             t.changed()
             Memory.hint()
@@ -463,6 +577,60 @@ class Actions(private val ed: Editor) {
         }
     }
 
+    /** Deixa reta a folha marcada pelos quatro cantos, vista de frente. */
+    fun straighten() {
+        val t = tab ?: return
+        val quad = t.quad ?: return
+        if (!Geometry.isSheet(quad)) return ed.toast("Os cantos estão cruzados: coloque um em cada canto da folha")
+        var (w, h) = Geometry.sheetSize(quad, t.state.width, t.state.height)
+        ed.sheetRatio?.let { r -> if (w >= h * r) h = max(1, (w / r).roundToInt()) else w = max(1, (h * r).roundToInt()) }
+        ed.backToPreviousTool()
+        geometry("Endireitar documento") { Geometry.straighten(it, quad, w, h) }
+    }
+
+    /** Some com o que foi coberto por [path] e refaz o fundo com o que há em volta. [width] null = o interior dele. */
+    fun removeObject(path: Path, width: Float?) {
+        val t = tab ?: return
+        val s = t.state
+        val sel = t.selection
+        val r = width ?: 0f
+        val bounds = path.bounds.let { Rect(it.left - r, it.top - r, it.right + r, it.bottom + r) }.roundOut()
+        ed.busy("Apagando o objeto…", work = {
+            Heal.remove(s.layer.tiles, bounds) { c ->
+                if (width != null) sel?.let { c.clipPath(it.path, it.rect == null) }
+                c.drawPath(path, Paint().apply {
+                    isAntiAlias = true
+                    color = 0xFFFFFFFF.toInt()
+                    if (width != null) {
+                        mode = PaintMode.STROKE
+                        strokeWidth = width
+                        strokeCap = PaintStrokeCap.ROUND
+                        strokeJoin = PaintStrokeJoin.ROUND
+                    }
+                })
+            }
+        }) { tiles ->
+            if (tiles == null) ed.toast("Não sobrou imagem em volta para refazer o fundo. Pinte uma área menor") else t.doc.commit("Apagar objeto", s.withTiles(tiles), s)
+            t.changed()
+        }
+    }
+
+    /** Pelo menu: apaga o que está selecionado ou entrega a ferramenta para pintar. */
+    fun removeObjectMenu() {
+        val t = tab ?: return
+        commitAll()
+        val sel = t.selection
+        if (sel != null) {
+            onPhoto(t)
+            if (!ready(t)) return
+            t.selection = null
+            return removeObject(sel.path, null)
+        }
+        ed.retouch = Retouch.REMOVE
+        ed.chooseTool(Tool.RETOUCH)
+        ed.toast("Pinte por cima do que deve sumir e solte o botão")
+    }
+
     fun convertDepth(depth: Depth) {
         val t = tab ?: return
         if (depth == t.doc.depth) return
@@ -487,6 +655,7 @@ class Actions(private val ed: Editor) {
 
     fun fillAt(p: Point, color: Int) {
         val t = tab ?: return
+        if (!ready(t)) return
         val seed = pixelAt(t, p) ?: return
         val s = t.state
         val sel = t.selection
@@ -552,19 +721,39 @@ class Actions(private val ed: Editor) {
         t.overlay = null
         if (hypot(a.x - b.x, a.y - b.y) >= 1f) {
             val draw = gradient(a, b)
-            t.doc.commit("Degradê", t.state.withTiles(t.state.layer.tiles.edit(region(t)) { draw(it) }))
+            val from = onTop(t)
+            t.doc.commit("Degradê", t.state.withTiles(t.state.layer.tiles.edit(region(t)) { draw(it) }), from)
         }
         t.changed()
     }
 
+    /** Recorta a pessoa ou o objeto principal com a IA embutida. */
+    fun cutOut() {
+        val t = tab ?: return
+        if (!Cutout.available) return removeBackground()
+        commitAll()
+        onPhoto(t, t.state.bounds)
+        if (!ready(t)) return
+        val s = t.state
+        ed.busy("Reconhecendo o que fica na foto…", "Não foi possível remover o fundo", { Cutout.remove(s.layer.tiles) }) { tiles ->
+            if (tiles == null) return@busy ed.toast("Não reconheci uma pessoa ou um objeto em destaque nesta imagem")
+            t.doc.commit("Remover fundo", s.withLayer(s.layer.painted(tiles).copy(background = false)), s)
+            t.changed()
+            ed.toast("Fundo removido. Faltou um pedaço? O Pincel de desfazer traz de volta")
+        }
+    }
+
+    /** Remove o fundo de cor lisa, pela cor das bordas. */
     fun removeBackground() {
         val t = tab ?: return
         commitAll()
+        onPhoto(t, t.state.bounds)
+        if (!ready(t)) return
         val s = t.state
         val tolerance = ed.tolerance
         ed.busy("Removendo o fundo…", work = { Flood.removeBackground(s.layer.tiles, tolerance) }) { tiles ->
             if (tiles == null) return@busy ed.toast("Não encontrei um fundo de cor parecida nas bordas")
-            t.doc.commit("Remover fundo", s.withLayer(s.layer.copy(tiles = tiles, background = false)), s)
+            t.doc.commit("Remover fundo de cor lisa", s.withLayer(s.layer.painted(tiles).copy(background = false)), s)
             t.changed()
             ed.toast("Fundo removido. A tolerância da varinha controla o alcance")
         }
@@ -608,10 +797,12 @@ class Actions(private val ed: Editor) {
     private fun merged(s: DocState, part: List<Layer>): Tiles = s.layer.tiles.depth.let { d -> s.copy(layers = part, active = 0).flatten(d).use { Tiles.of(it, d) } }
 
     fun mergeDown() {
-        if ((tab?.state?.active ?: 0) == 0) return ed.toast("Não há camada abaixo")
+        val st = tab?.state ?: return
+        if (st.active == 0) return ed.toast("Não há camada abaixo")
+        if (st.layers[st.active - 1].tune != null) return ed.toast("A camada de baixo só guarda um ajuste. Selecione o ajuste e mescle-o primeiro")
         layers("Mesclar camadas") { s ->
             val below = s.layers[s.active - 1]
-            val m = below.copy(tiles = merged(s, listOf(below.copy(blend = LayerBlend.NORMAL), s.layer)), opacity = 1f)
+            val m = below.painted(merged(s, listOf(below.copy(blend = LayerBlend.NORMAL), s.layer))).copy(opacity = 1f)
             s.copy(layers = s.layers.edited { it.removeAt(s.active); it[s.active - 1] = m }, active = s.active - 1)
         }
     }
@@ -625,11 +816,7 @@ class Actions(private val ed: Editor) {
         val t = tab ?: return
         if (i == t.state.active) return
         commitAll()
-        // Trocar de camada não entra no histórico nem marca o arquivo como alterado.
-        val clean = !t.doc.dirty
-        t.doc.preview(t.state.copy(active = i))
-        if (clean) t.doc.markSaved()
-        t.changed()
+        activate(t, i)
     }
 
     fun editLayer(i: Int, label: String, f: (Layer) -> Layer) = layers(label) { s -> s.withLayer(f(s.layers[i]), i) }
@@ -667,9 +854,80 @@ class Actions(private val ed: Editor) {
     fun openAdjust(p: AdjustPanel) {
         val t = tab ?: return
         commitAll()
+        // O ajuste entra por baixo dos desenhos, que mantêm a cor escolhida.
+        activate(t, t.state.photo)
+        if (!onPixels(t)) return
+        start(t, p, null)
+    }
+
+    private fun start(t: Tab, p: AdjustPanel, l: Layer?) {
         adjustFrom = t.state
+        tuned = l
         t.transient = true
         adjust = p
+    }
+
+    /** Camada de ajuste reaberta no painel; null = ajuste novo. */
+    var tuned: Layer? = null
+        private set
+
+    /** Ajuste novo vai para uma camada à parte, sem mudar os pixels da foto. */
+    var asLayer by mutableStateOf(ed.settings.flag("ajuste.camada", true))
+        private set
+    val layered: Boolean get() = adjust !is AdjustPanel.Fx && (tuned != null || asLayer)
+    private var fresh: Layer? = null
+    private var again: (() -> Unit)? = null
+
+    fun chooseAsLayer(v: Boolean) {
+        asLayer = v
+        ed.settings["ajuste.camada"] = "$v"
+        again?.invoke()
+    }
+
+    /** Reabre o ajuste guardado na camada [i]. */
+    fun openTune(i: Int) {
+        val t = tab ?: return
+        commitAll()
+        val l = t.state.layers.getOrNull(i) ?: return
+        start(t, if ((l.tune ?: return).look != null) AdjustPanel.Looks else AdjustPanel.Color, l)
+    }
+
+    fun removeTune() {
+        val id = tuned?.id ?: return
+        cancelAdjust()
+        val i = tab?.state?.layers?.indexOfFirst { it.id == id } ?: return
+        if (i < 0) return
+        if (tab!!.state.layers.size < 2) return ed.toast("A imagem precisa de pelo menos uma camada")
+        layers("Retirar ajuste") { s -> s.copy(layers = s.layers.edited { it.removeAt(i) }, active = (if (s.active >= i) s.active - 1 else s.active).coerceAtLeast(0)) }
+    }
+
+    private fun previewTune(tune: Tune?) {
+        val t = tab ?: return
+        val from = adjustFrom ?: return
+        adjustJob?.cancel()
+        val old = tuned
+        val next = when {
+            old != null -> from.layers.indexOfFirst { it.id == old.id }.let { i ->
+                val n = (tune ?: Tune()).copy(masked = old.tune!!.masked)
+                from.withLayer(old.copy(tune = n, name = if (old.name == old.tune.label) n.label else old.name), i)
+            }
+            tune == null -> from
+            else -> {
+                val base = fresh ?: run {
+                    val sel = t.selection
+                    val empty = Tiles.empty(from.width, from.height, t.doc.depth)
+                    val mask = if (sel == null) empty else empty.edit(region(t)) { c ->
+                        c.clipPath(sel.path, sel.rect == null)
+                        c.drawColor(OPAQUE)
+                    }
+                    Layer(Layer.newId(), "", mask, tune = Tune(masked = sel != null)).also { fresh = it }
+                }
+                var at = from.active + 1
+                while (at < from.layers.size && from.layers[at].tune != null) at++
+                from.copy(layers = from.layers.edited { it.add(at, base.copy(name = tune.label, tune = tune.copy(masked = base.tune!!.masked))) })
+            }
+        }
+        show(t, from, next)
     }
 
     private fun transformed(t: Tab, s: DocState, f: (Image, Depth) -> Image): DocState {
@@ -724,7 +982,8 @@ class Actions(private val ed: Editor) {
         ed.scope.launch {
             job?.join()
             if (adjustFrom !== from) return@launch
-            t.doc.commit(label, t.state, from)
+            if (from.layer.text != null && t.state !== from && t.state.layer.text == null) ed.toast("Este texto virou desenho. Desfaça (Ctrl+Z) para voltar a editar as letras")
+            t.doc.commit(if (tuned != null) "Mudar ajuste" else label, t.state, from)
             endAdjust(t)
         }
     }
@@ -742,6 +1001,9 @@ class Actions(private val ed: Editor) {
         adjustShown = null
         adjustJob = null
         adjust = null
+        tuned = null
+        fresh = null
+        again = null
         t.transient = false
         t.changed()
         Memory.hint()
@@ -749,14 +1011,24 @@ class Actions(private val ed: Editor) {
 
     val adjustBase: DocState? get() = adjustFrom
 
-    fun look(l: Look, k: Float) = previewAdjust { img, d -> Filters.colorize(img, d, l.matrix.mix(k)) }
-    fun colors(a: Adjust) = previewAdjust(if (a.isIdentity) null else { img, d -> Filters.colorize(img, d, a.matrix()) })
+    fun look(l: Look, k: Float) {
+        again = { look(l, k) }
+        if (layered) previewTune(Tune(look = l, strength = k)) else previewAdjust { img, d -> Filters.colorize(img, d, l.matrix.mix(k)) }
+    }
+
+    fun colors(a: Adjust) {
+        again = { colors(a) }
+        if (layered) previewTune(if (a.isIdentity) null else Tune(a)) else previewAdjust(if (a.isIdentity) null else { img, d -> Filters.colorize(img, d, a.matrix()) })
+    }
+
     fun effect(e: Effect, k: Float) = previewAdjust { img, d -> Filters.apply(img, e, k, d) }
 
     /** Operação direta de cor na camada ou na seleção. */
     private fun quickColor(label: String, f: (Image, Depth) -> Image) {
         val t = tab ?: return
         commitAll()
+        onPhoto(t)
+        if (!ready(t)) return
         val s = t.state
         ed.busy("$label…", work = { transformed(t, s, f) }) {
             t.doc.commit(label, it, s)
@@ -803,8 +1075,10 @@ class Actions(private val ed: Editor) {
         ed.toast("Texto copiado")
     }
 
-    private companion object {
-        val PNG = DataFlavor("image/png", "PNG")
+    companion object {
+        /** Rótulo dos números no histórico, para a contagem voltar ao desfazer. */
+        const val STEP = "Número "
+        private val PNG = DataFlavor("image/png", "PNG")
     }
 }
 

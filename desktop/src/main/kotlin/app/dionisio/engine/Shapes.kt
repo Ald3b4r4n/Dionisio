@@ -9,6 +9,9 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 import org.jetbrains.skia.Canvas
+import org.jetbrains.skia.Font
+import org.jetbrains.skia.FontMgr
+import org.jetbrains.skia.FontStyle
 import org.jetbrains.skia.Gradient
 import org.jetbrains.skia.Image
 import org.jetbrains.skia.Matrix33
@@ -268,6 +271,32 @@ data class ShapeObject(val kind: ShapeKind, val style: ShapeStyle, override val 
         }
         if (style.stroke != StrokeKind.NONE) canvas.drawPath(p, style.strokePaint())
         canvas.restore()
+    }
+}
+
+/** Círculo numerado para indicar a ordem dos passos. */
+data class StepObject(val number: Int, val color: Int, override val box: Box) : Boxed {
+    override val bounds: Rect get() = box.bounds.outset(2f)
+    override fun withBox(b: Box) = copy(box = b)
+
+    override fun draw(canvas: Canvas) {
+        val d = min(box.w, box.h)
+        canvas.save()
+        box.copy(flipX = false, flipY = false).apply(canvas)
+        val edge = max(1f, d * 0.07f)
+        canvas.drawCircle(0f, 0f, d / 2, Paint().apply { isAntiAlias = true; color = 0xFFFFFFFF.toInt() })
+        canvas.drawCircle(0f, 0f, d / 2 - edge, Paint().apply { isAntiAlias = true; color = this@StepObject.color or 0xFF000000.toInt() })
+        val light = (color shr 16 and 255) * 0.299f + (color shr 8 and 255) * 0.587f + (color and 255) * 0.114f > 150
+        val text = "$number"
+        Font(typeface, d * if (text.length > 2) 0.4f else 0.54f).use { f ->
+            val r = f.measureText(text)
+            canvas.drawString(text, -(r.left + r.right) / 2, -(r.top + r.bottom) / 2, f, Paint().apply { isAntiAlias = true; color = if (light) 0xFF1F2A33.toInt() else 0xFFFFFFFF.toInt() })
+        }
+        canvas.restore()
+    }
+
+    private companion object {
+        val typeface by lazy { FontMgr.default.matchFamilyStyle("Segoe UI", FontStyle.BOLD) ?: FontMgr.default.matchFamilyStyle(null, FontStyle.BOLD) }
     }
 }
 

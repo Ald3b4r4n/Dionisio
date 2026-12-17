@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.skiaCanvas
 import androidx.compose.ui.input.pointer.PointerEventType
@@ -70,12 +71,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.dionisio.engine.Boxed
 import app.dionisio.engine.LINEAR
-import app.dionisio.engine.LayerBlend
 import app.dionisio.engine.LineObject
 import app.dionisio.engine.NEAREST
 import app.dionisio.engine.SMOOTH
 import app.dionisio.engine.ShapeKind
 import app.dionisio.engine.ShapeObject
+import app.dionisio.engine.StepObject
 import app.dionisio.engine.imageFromArgb
 import app.dionisio.engine.roundOut
 import app.dionisio.engine.transformed
@@ -211,6 +212,7 @@ private fun Board(ed: Editor, tab: Tab, input: CanvasInput, style: TextStyle, mo
         when (val f = tab.floating) {
             is ShapeObject -> ed.actions.updateFloating(f.copy(style = input.shapeStyle()))
             is LineObject -> ed.actions.updateFloating(f.copy(style = input.shapeStyle()))
+            is StepObject -> ed.actions.updateFloating(f.copy(color = ed.color1, box = ed.size.toFloat().let { if (ed.tool == Tool.STEP) f.box.copy(w = it, h = it) else f.box }))
             else -> {}
         }
     }
@@ -281,7 +283,7 @@ private fun Board(ed: Editor, tab: Tab, input: CanvasInput, style: TextStyle, mo
                 val b = tab.toDoc(Offset(size.width, size.height))
                 val visible = Rect(a.x, a.y, b.x, b.y).roundOut()
                 val sampling = if (zoom < 1f) SMOOTH else if (zoom % 1f == 0f || zoom > 3f) NEAREST else LINEAR
-                val isolate = st.layers.any { it.blend != LayerBlend.NORMAL }
+                val isolate = st.isolated
                 if (isolate) k.saveLayer(null, null)
                 val float = tab.floating
                 val over = tab.overlay
@@ -347,6 +349,11 @@ private fun DrawScope.overlay(ed: Editor, tab: Tab, input: CanvasInput, p: Palet
             c.skiaCanvas.drawPath(path, paint)
         }
     }
+    // Com a ferramenta Texto, cada texto já colocado mostra que pode ser clicado.
+    if (ed.tool == Tool.TEXT && tab.text == null) for (l in tab.state.layers) l.text?.takeIf { l.visible }?.let { b ->
+        val a = tab.toScreen(b.x, b.y)
+        drawRect(p.handle.copy(alpha = 0.75f), a, Size(b.w * tab.zoom, b.h * tab.zoom), style = Stroke(px, pathEffect = PathEffect.dashPathEffect(floatArrayOf(4 * px, 4 * px))))
+    }
     when (val f = tab.floating) {
         is Boxed -> {
             val b = f.box
@@ -388,6 +395,28 @@ private fun DrawScope.overlay(ed: Editor, tab: Tab, input: CanvasInput, p: Palet
         }
         drawRect(Color.White, a, Size(b.x - a.x, b.y - a.y), style = Stroke(px * 1.5f))
         input.rectHandles(tab, r).forEach { handle(it.at, p) }
+    }
+    tab.quad?.let { q ->
+        val c = q.map { tab.toScreen(it.x, it.y) }
+        val sheet = androidx.compose.ui.graphics.Path().apply {
+            moveTo(c[0].x, c[0].y)
+            for (i in 1..3) lineTo(c[i].x, c[i].y)
+            close()
+        }
+        clipPath(sheet, androidx.compose.ui.graphics.ClipOp.Difference) { drawRect(Color(0xFF0F161C).copy(alpha = 0.5f), tab.toScreen(0f, 0f), Size(tab.state.width * tab.zoom, tab.state.height * tab.zoom)) }
+        // Linhas de terços em perspectiva: mostram se a folha está mesmo alinhada.
+        fun lerp(a: Offset, b: Offset, t: Float) = a + (b - a) * t
+        for (i in 1..2) {
+            val t = i / 3f
+            drawLine(Color.White.copy(alpha = 0.45f), lerp(c[0], c[1], t), lerp(c[3], c[2], t), px)
+            drawLine(Color.White.copy(alpha = 0.45f), lerp(c[0], c[3], t), lerp(c[1], c[2], t), px)
+        }
+        drawPath(sheet, Color.White, style = Stroke(px * 3))
+        drawPath(sheet, p.handle, style = Stroke(px * 1.4f))
+        c.forEach {
+            drawCircle(Color.White, 8.dp.toPx(), it)
+            drawCircle(p.handle, 8.dp.toPx(), it, style = Stroke(px * 2.4f))
+        }
     }
     if (!ed.fullscreen) input.canvasHandles(tab).forEach { handle(it.at, p) }
     input.resizing?.let { (w, h) ->

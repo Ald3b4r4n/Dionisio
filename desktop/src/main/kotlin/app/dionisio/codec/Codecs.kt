@@ -3,7 +3,9 @@ package app.dionisio.codec
 import app.dionisio.engine.Depth
 import app.dionisio.engine.DocState
 import app.dionisio.engine.Document
+import app.dionisio.engine.Geometry
 import app.dionisio.engine.Layer
+import app.dionisio.engine.Resample
 import app.dionisio.engine.Tiles
 import app.dionisio.engine.irect
 import java.io.DataInputStream
@@ -331,6 +333,51 @@ object Codecs {
 
     /** Tamanho do arquivo com estas opções, para a prévia de exportação. */
     fun measure(state: DocState, depth: Depth, dpi: Float, f: ImageFormat, o: SaveOptions): Long = inTemp { encodeInto(it, state, depth, dpi, f, o).length() }
+
+    /** Arquivo pronto que respeita um limite de tamanho, com a qualidade e as medidas a que chegou. */
+    class Fit(val bytes: ByteArray, val quality: Int, val width: Int, val height: Int)
+
+    /**
+     * Melhor qualidade que cabe em [max] bytes. Quando nem a qualidade mínima aceitável cabe,
+     * reduz as medidas da imagem. Null se nem assim.
+     */
+    fun fit(state: DocState, depth: Depth, dpi: Float, f: ImageFormat, o: SaveOptions, max: Long): Fit? {
+        require(f.quality)
+        // Achata uma vez só: cada tentativa muda apenas a compressão.
+        val whole = state.flatten(depth).use { DocState(state.width, state.height, listOf(Layer(0, "", Tiles.of(it, depth))), 0) }
+        fun attempt(s: DocState, q: Int) = inTemp { encodeInto(it, s, depth, dpi, f, o.copy(quality = q, lossless = false)).readBytes() }
+        var s = whole
+        var low = attempt(s, FIT_MIN)
+        var k = 1f
+        while (low.size > max) {
+            // O tamanho cai quase na proporção da área; a folga evita uma volta a mais.
+            k *= (kotlin.math.sqrt(max.toFloat() / low.size) * 0.96f).coerceIn(0.2f, 0.92f)
+            val w = (whole.width * k).toInt()
+            val h = (whole.height * k).toInt()
+            if (w < 16 || h < 16) return null
+            s = Geometry.resize(whole, w, h, Resample.BEST)
+            low = attempt(s, FIT_MIN)
+        }
+        var best = low
+        var lo = FIT_MIN
+        var hi = FIT_MAX + 1
+        while (hi - lo > 1) {
+            // A maioria dos casos cabe já no máximo: testa esse primeiro.
+            val q = if (hi > FIT_MAX && lo == FIT_MIN) FIT_MAX else (lo + hi) / 2
+            val b = attempt(s, q)
+            if (b.size <= max) {
+                lo = q
+                best = b
+                if (b.size > max * 0.97) break
+            } else {
+                hi = q
+            }
+        }
+        return Fit(best, lo, s.width, s.height)
+    }
+
+    private const val FIT_MIN = 40
+    private const val FIT_MAX = 95
 
     /** Só substitui o arquivo do usuário quando o novo estiver completo. */
     fun atomicWrite(target: File, write: (File) -> Unit) {

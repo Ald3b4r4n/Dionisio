@@ -5,7 +5,7 @@
 
 .EXAMPLE
   .\scripts\build.ps1                 # versão do gradle.properties
-  .\scripts\build.ps1 -Version 1.1.0
+  .\scripts\build.ps1 -Version 1.2.0
 #>
 param([string]$Version, [switch]$SkipTests)
 $ErrorActionPreference = 'Stop'

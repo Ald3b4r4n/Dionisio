@@ -6,7 +6,7 @@
 
 <p align="center">
   Editor de imagens para Windows: a simplicidade do Paint, com camadas, 16 bits por canal,<br>
-  JPEG XL, AVIF e HEIC, e saída direta para PDF, Word e impressora.<br>
+  JPEG XL, AVIF e HEIC, IA que remove o fundo sem internet e saída para PDF, Word e impressora.<br>
   Grátis, de código aberto, sem conta e sem anúncios.
 </p>
 
@@ -28,7 +28,7 @@ Na [página de releases](https://github.com/Ald3b4r4n/Dionisio/releases/latest),
 | `Dionisio-x.y.z-windows.msi` | Instalação por linha de comando ou em rede. |
 | `Dionisio-x.y.z-windows-portable.zip` | Sem instalar: extraia e abra `Dionisio.exe`. |
 
-Não é preciso ter Java. Os arquivos não têm assinatura digital paga, então o Windows pode mostrar o aviso do SmartScreen na primeira vez ("Mais informações" e depois "Executar assim mesmo"). Os hashes ficam em `SHA256SUMS.txt`.
+Não é preciso ter Java. Os arquivos não têm assinatura digital paga, então o Windows pode mostrar o aviso do SmartScreen na primeira vez ("Mais informações" e depois "Executar assim mesmo"). A remoção de fundo com IA usa o Visual C++ da Microsoft, presente na maioria dos computadores; se faltar, o app avisa e mostra onde baixar. Os hashes ficam em `SHA256SUMS.txt`.
 
 ## O que ele faz
 
@@ -38,7 +38,33 @@ Não é preciso ter Java. Os arquivos não têm assinatura digital paga, então 
 
 <p align="center">
   <img src="docs/screenshots/ajuda-ferramenta.png" width="410" alt="Cartão que explica a ferramenta Cortar ao passar o mouse">
-  <img src="docs/screenshots/ajuda-menu.png" width="410" alt="Cartão que explica o item Imprimir do menu Arquivo">
+  <img src="docs/screenshots/ajuda-menu.png" width="410" alt="Cartão que explica o item Exportar documento do menu Arquivo">
+</p>
+
+**Arruma a foto e volta atrás quando quiser:**
+
+- **Remover fundo com IA:** reconhece a pessoa ou o objeto principal e apaga o resto. Roda no seu computador, sem internet.
+- **Apagar objeto:** pinte sobre um poste, um fio ou uma pessoa ao fundo e o lugar é refeito com o que há em volta.
+- **Pincel de desfazer:** pinte uma região e só ela volta a ser como era. Serve também para devolver cor a uma parte da foto em preto e branco.
+- **Ajustes à parte:** cor, luz e filtros ficam numa camada por cima. A foto não muda, e dá para reabrir o ajuste e trocar os valores.
+- **Texto sempre editável:** clique num texto já colocado e mude palavra, fonte ou cor.
+- **Endireitar documento:** os quatro cantos da folha são achados sozinhos, e a foto torta vira uma página reta na proporção certa.
+
+<p align="center">
+  <img src="docs/screenshots/recorte.png" width="410" alt="Barco recortado da foto pela IA, com o fundo transparente">
+  <img src="docs/screenshots/apagar.png" width="410" alt="A mesma foto sem o barco, apagado com o pincel">
+  <img src="docs/screenshots/endireitar-1.png" width="410" alt="Folha fotografada de lado com os quatro cantos marcados">
+  <img src="docs/screenshots/endireitar-2.png" width="410" alt="A mesma folha reta, de frente">
+</p>
+
+**Mostra e explica:**
+
+- **Captura de tela** (F8) de uma parte, de uma janela, do monitor ou de uma **página que rola**, juntada numa imagem só.
+- **Números em sequência** (1, 2, 3…) e setas, para montar um passo a passo.
+
+<p align="center">
+  <img src="docs/screenshots/captura.png" width="410" alt="Janela Capturar a tela">
+  <img src="docs/screenshots/numeros.png" width="410" alt="Foto marcada com os números 1, 2 e 3 e um ajuste de cor à parte">
 </p>
 
 **E o que faltava no Paint:**
@@ -47,7 +73,7 @@ Não é preciso ter Java. Os arquivos não têm assinatura digital paga, então 
 - **Histórico visível:** clique em qualquer etapa para voltar a ela.
 - **Cor e luz** com histograma e prévia ao vivo: exposição, brilho, contraste, saturação, temperatura, tonalidade e matiz.
 - **10 filtros** (preto e branco, sépia, noir, quente, frio, gelo…) e **8 efeitos** (desfoque, nitidez, vinheta, esboço a lápis…).
-- **Varinha mágica, degradê, remoção de fundo** por cor, **clonagem, desfoque e pixelização** com o pincel, para apagar detalhes ou esconder dados.
+- **Varinha mágica, degradê, clonagem, desfoque e pixelização** com o pincel, para corrigir detalhes ou esconder dados.
 - **16 bits por canal:** degradês sem faixas, do arquivo aberto ao arquivo salvo.
 - **Objetos ajustáveis:** formas e colagens continuam soltas, com alças de tamanho e rotação, até você confirmar.
 - **Abas, projeto com camadas (`.dionisio`), salvamento automático** e recuperação depois de uma queda.
@@ -64,6 +90,12 @@ Não é preciso ter Java. Os arquivos não têm assinatura digital paga, então 
 
 <p align="center">
   <img src="docs/screenshots/salvar.png" width="720" alt="Salvar como, com JPEG XL escolhido, qualidade e tamanho final">
+</p>
+
+**Limitar o tamanho do arquivo:** diga "até 200 KB" e o Dionisio acha a melhor qualidade que cabe. Se nem assim couber, diminui as medidas do arquivo salvo e avisa.
+
+<p align="center">
+  <img src="docs/screenshots/limite.png" width="720" alt="Salvar como JPEG com limite de 200 KB: o arquivo ficou com 190 KB">
 </p>
 
 | Formato | Abrir | Salvar | Transparência | Sem perda | Profundidade ao salvar |
@@ -117,14 +149,14 @@ A lista completa de atalhos do teclado fica em **Ajuda > Atalhos do teclado**.
 
 ## Privacidade
 
-As imagens nunca saem do computador. A única conexão é a consulta à última versão no GitHub, que pode ser desligada em **Arquivo > Preferências**.
+As imagens nunca saem do computador, nem para a IA que remove o fundo. A única conexão é a consulta à última versão no GitHub, que pode ser desligada em **Arquivo > Preferências**.
 
 ## Compilar
 
 Requisitos: Windows, JDK 17 (com `JAVA_HOME`) e PowerShell 7.
 
 ```powershell
-.\scripts\get-codecs.ps1     # baixa ImageMagick e libjxl oficiais e confere o SHA-256
+.\scripts\get-codecs.ps1     # baixa ImageMagick, libjxl e a IA de recorte e confere o SHA-256
 .\gradlew.bat :desktop:run   # executa
 .\gradlew.bat :desktop:test  # testes, inclusive de uso da interface
 .\scripts\build.ps1          # testa e gera os pacotes em dist\
@@ -135,8 +167,9 @@ Requisitos: Windows, JDK 17 (com `JAVA_HOME`) e PowerShell 7.
 
 | Pasta | Conteúdo |
 |---|---|
-| `engine` | Documento em blocos imutáveis, pincéis, formas, filtros e geometria (Skia) |
-| `codec` | Leitura e gravação das imagens, projeto `.dionisio` e ponte com o Windows |
+| `engine` | Documento em blocos imutáveis, pincéis, formas, filtros, geometria e reconstrução de fundo (Skia) |
+| `capture` | Captura de tela e junção de páginas que rolam |
+| `codec` | Leitura e gravação das imagens, projeto `.dionisio` e ponte com o Windows e recorte com IA |
 | `docs` | PDF, Word, ODT, PowerPoint, RTF, HTML e impressão |
 | `ui` | Interface em Compose Multiplatform |
 | `support` | Preferências, atualização e pastas |
@@ -148,6 +181,8 @@ As capturas desta página são da interface real, geradas por `.\gradlew.bat :de
 O Dionisio usa a [licença MIT](LICENSE). Ele acompanha e utiliza:
 [ImageMagick](https://imagemagick.org/license/) (com libheif e libde265, LGPL 3, e outras bibliotecas listadas no `NOTICE.txt` do pacote),
 [libjxl](https://github.com/libjxl/libjxl) (BSD),
+[ONNX Runtime](https://github.com/microsoft/onnxruntime) (MIT),
+[IS-Net](https://github.com/xuebinqin/DIS) (modelo de recorte, Apache 2.0, na versão do projeto [rembg](https://github.com/danielgatis/rembg), com os pesos em 16 bits),
 [Skia](https://skia.org) e [Skiko](https://github.com/JetBrains/skiko),
 [Compose Multiplatform](https://github.com/JetBrains/compose-multiplatform) e Kotlin (Apache 2.0),
 [PDFBox](https://pdfbox.apache.org) (Apache 2.0) e

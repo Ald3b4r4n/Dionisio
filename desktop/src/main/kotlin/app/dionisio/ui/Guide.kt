@@ -44,6 +44,16 @@ val Tool.help: Help
             "Arraste a área, acerte pelas alças e tecle Enter. Em Proporção, escolha um formato pronto. Esc desiste.",
             "1:1 para foto de perfil ou 16:9 para capa de vídeo.",
         )
+        Tool.STRAIGHTEN -> Help(
+            "Deixa reta, vista de frente, uma folha fotografada de lado.",
+            "Os quatro pontos tentam achar a folha sozinhos. Leve cada um ao canto certo e tecle Enter.",
+            "a foto torta de um contrato vira uma página reta, pronta para o PDF.",
+        )
+        Tool.STEP -> Help(
+            "Põe círculos numerados na ordem: 1, 2, 3…",
+            "Cada clique coloca o próximo número. Arraste para acertar o lugar. Desfazer volta a contagem.",
+            "mostrar num print onde clicar primeiro, depois e por último.",
+        )
         Tool.PENCIL -> Help(
             "Traço duro, sem suavizar a borda: cada ponto é um pixel inteiro.",
             "Botão esquerdo usa a Cor 1 e o direito, a Cor 2. Com Shift, liga em linha reta ao traço anterior.",
@@ -85,9 +95,9 @@ val Tool.help: Help
             "uma seta vermelha apontando para um botão em um print.",
         )
         Tool.RETOUCH -> Help(
-            "Corrige partes da foto com o pincel: desfoca, pixela ou clona.",
+            "Corrige partes da foto com o pincel: apaga objetos, desfoca, pixela, clona ou desfaz.",
             "Escolha o modo na barra de cima e pinte sobre a área.",
-            "esconder um CPF, uma placa ou apagar uma mancha da parede.",
+            "apagar uma lixeira da paisagem ou esconder um CPF.",
         )
         Tool.ZOOM -> Help(
             "Aproxima ou afasta a visão. A imagem não muda.",
@@ -101,8 +111,17 @@ val Tool.help: Help
         )
     }
 
+val CaptureKind.help: Help
+    get() = when (this) {
+        CaptureKind.PART -> Help("Copia um pedaço da tela ou uma janela só.", "A tela escurece: arraste para marcar, ou clique na janela que se ilumina. Esc desiste.", "só o gráfico de uma planilha.")
+        CaptureKind.SCREEN -> Help("Copia o monitor inteiro, onde estiver o ponteiro do mouse.", example = "mostrar uma mensagem de erro com tudo o que estava aberto.")
+        CaptureKind.SCROLL -> Help("Desce a página sozinho e junta tudo numa imagem só.", "Clique na janela da página e não mexa no mouse até terminar. Esc para antes do fim.", "uma conversa ou uma notícia que não cabe na tela.")
+    }
+
 val Retouch.help: Help
     get() = when (this) {
+        Retouch.REMOVE -> Help("Some com o que você pintar e refaz o fundo com o que há em volta.", "Cubra o objeto inteiro, inclusive a sombra, e solte o botão. Se sobrar um resto, pinte de novo só nele. Vai melhor em fundos como grama, céu, parede e areia.", "tirar um poste, um fio ou uma pessoa ao fundo.")
+        Retouch.RESTORE -> Help("Desfaz só onde você pintar; o resto das mudanças continua.", "Escolha na barra se a área volta ao começo ou só perde a última mudança.", "deixar a foto em preto e branco e devolver a cor só à flor.")
         Retouch.BLUR -> Help("Suaviza a área pintada, como se estivesse fora de foco.", "Pinte sobre a área. A Intensidade define o quanto embaça.", "tirar a atenção de algo no fundo da foto.")
         Retouch.PIXELATE -> Help("Troca a área pintada por blocos, para ninguém ler.", "Pinte sobre o que quer esconder. Para dados sigilosos, use a Intensidade alta.", "placa de carro, rosto ou número de documento.")
         Retouch.CLONE -> Help("Copia uma parte da imagem por cima de outra.", "Alt + clique marca de onde copiar; depois pinte onde quer cobrir. Use uma origem de cor e textura parecidas.", "apagar uma lixeira cobrindo com a grama ao lado.")
@@ -284,6 +303,10 @@ object Guide {
         put("Nova imagem", getValue("Novo"))
         put("Abrir", Help("Abre fotos, RAW de câmera, SVG, PDF e projetos, cada um em uma aba.", "Também funciona arrastar os arquivos para a janela.", "abrir três fotos e copiar de uma para a outra."))
         put("Digitalizar", Help("Traz a imagem direto do scanner ligado ao computador.", example = "escanear um recibo e exportar em PDF."))
+        put("Capturar a tela", Help("Copia o que está na tela para uma aba nova, pronto para marcar.", "Pega uma parte, uma janela, o monitor inteiro ou uma página comprida que rola.", "fazer um passo a passo com setas e números."))
+        put("Capturar", Help("Esconde o Dionisio e começa a captura."))
+        put("Esperar antes", Help("Dá um tempo antes de copiar a tela.", example = "abrir um menu que some quando você clica em outro lugar."))
+        put("Limitar o tamanho do arquivo", Help("Você diz o tamanho máximo e o Dionisio acha a melhor qualidade que cabe.", "Se nem assim couber, diminui as medidas do arquivo e avisa. A imagem aberta não muda.", "um site que só aceita fotos de até 200 KB."))
         put("Salvar", Help("Grava as alterações no mesmo arquivo.", "Com camadas, use o formato .dionisio para continuar editando depois."))
         put("Salvar como", Help("Grava com outro nome, pasta ou formato, com qualidade e tamanho final à vista.", "Para ocupar menos, JPEG XL. Para abrir em qualquer lugar, JPG ou PNG.", "transformar uma foto HEIC do iPhone em JPG."))
         put("Exportar documento", Help("Cria PDF, Word, LibreOffice, PowerPoint e outros a partir da imagem.", "Escolha só a imagem, imagem com texto ou só o texto reconhecido.", "a foto de um contrato vira um Word que você pode corrigir."))
@@ -321,8 +344,21 @@ object Guide {
         put("Inverter na horizontal", Help("Espelha da esquerda para a direita.", example = "selfie em que o texto saiu ao contrário."))
         put("Inverter na vertical", Help("Espelha de cima para baixo.", example = "criar um reflexo na água com uma camada duplicada."))
         put("Girar e inclinar", Help("Gira em qualquer ângulo e inclina na horizontal ou na vertical.", "A prévia acompanha os controles.", "2° para nivelar o horizonte."))
-        put("Remover fundo", Help("Deixa transparente o fundo de cor parecida que encosta nas bordas.", "Funciona melhor com fundo liso. A Tolerância da varinha mágica controla o alcance.", "produto fotografado em fundo branco."))
-        put("Remover fundo da imagem", getValue("Remover fundo"))
+        put("Apagar objeto", Retouch.REMOVE.help)
+        put("Endireitar documento", Tool.STRAIGHTEN.help)
+        put("Endireitar", Help("Aplica: a folha marcada passa a ocupar a imagem inteira, reta.", "Enter faz o mesmo."))
+        put("Achar a folha", Help("Procura a folha na foto e leva os quatro pontos até os cantos dela.", "Funciona melhor com papel claro sobre mesa escura."))
+        put("Formato da folha", Help("Define a proporção da página pronta.", "Medida da folha calcula pelos cantos. Se sair esticada, escolha A4.", "contratos e boletos: A4 em pé."))
+        put("Próximo número", Help("O número que o próximo clique vai colocar.", example = "continuar do 5 em outra imagem."))
+        put("Recomeçar do 1", Help("Volta a contagem para o número 1."))
+        put("Voltar ao começo", Help("A área pintada volta a ser como era quando a imagem abriu.", "Se a imagem foi cortada, girada ou mudou de tamanho, volta ao que era logo depois disso."))
+        put("Voltar a última mudança", Help("A área pintada perde só a última mudança feita.", example = "tirar o último filtro do rosto e mantê-lo no resto."))
+        put("Guardar como ajuste à parte", Help("O ajuste fica numa camada por cima e a foto não é alterada.", "Dê dois cliques nele, em Camadas, para mudar ou retirar quando quiser. Desligado, muda os pixels da foto.", "clarear hoje e achar demais amanhã."))
+        put("Retirar este ajuste", Help("Apaga o ajuste: a foto volta a ser como era sem ele."))
+        put("Mudar o ajuste", Help("Reabre os controles deste ajuste, do jeito que você deixou."))
+        put("Mudar o texto", Help("Reabre o texto para trocar palavras, fonte, tamanho ou cor."))
+        put("Remover fundo", Help("Reconhece a pessoa ou o objeto principal e apaga todo o resto.", "Roda no seu computador, sem internet, e leva alguns segundos. Se sumir algo que devia ficar, pinte por cima com o Pincel de desfazer, em Retoque.", "foto de perfil ou produto para vender."))
+        put("Remover fundo de cor lisa", Help("Deixa transparente o fundo de cor parecida que encosta nas bordas.", "Funciona melhor com fundo liso. A Tolerância da varinha mágica controla o alcance.", "produto fotografado em fundo branco."))
         put("Reconhecer texto", Help("Lê o texto da imagem e permite corrigir, copiar, salvar em TXT ou criar um Word.", "Usa o Windows, sem internet. Com uma seleção, lê só aquela parte.", "copiar o código de uma foto de boleto."))
         // Camada
         put("Nova camada", Help("Cria uma folha transparente por cima, para desenhar sem mexer no que está embaixo.", example = "escrever em outra camada e mudar de ideia depois."))
