@@ -1,0 +1,151 @@
+<p align="center">
+  <img src="art/dionisio.png" width="128" alt="Ícone do Dionisio: um prisma de gelo dividindo a luz">
+</p>
+
+<h1 align="center">Dionisio</h1>
+
+<p align="center">
+  Editor de imagens para Windows: a simplicidade do Paint, com camadas, 16 bits por canal,<br>
+  JPEG XL, AVIF e HEIC, e saída direta para PDF, Word e impressora.<br>
+  Grátis, de código aberto, sem conta e sem anúncios.
+</p>
+
+<p align="center">
+  <a href="https://github.com/Ald3b4r4n/Dionisio/releases/latest"><b>Baixar a última versão</b></a>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/editor.png" width="820" alt="Editor com uma foto, uma elipse tracejada, uma seta e um texto sobre ela">
+</p>
+
+## Baixar
+
+Na [página de releases](https://github.com/Ald3b4r4n/Dionisio/releases/latest), para Windows 10 e 11 de 64 bits:
+
+| Arquivo | Para quem |
+|---|---|
+| `Dionisio-x.y.z-windows-setup.exe` | Instalador comum. Não pede administrador e se atualiza pelo próprio app. |
+| `Dionisio-x.y.z-windows.msi` | Instalação por linha de comando ou em rede. |
+| `Dionisio-x.y.z-windows-portable.zip` | Sem instalar: extraia e abra `Dionisio.exe`. |
+
+Não é preciso ter Java. Os arquivos não têm assinatura digital paga, então o Windows pode mostrar o aviso do SmartScreen na primeira vez ("Mais informações" e depois "Executar assim mesmo"). Os hashes ficam em `SHA256SUMS.txt`.
+
+## O que ele faz
+
+**Tudo do Paint:** lápis, 10 pincéis, borracha, balde, conta-gotas, texto, 25 formas (com curva e polígono), seleção retangular e livre, recorte, redimensionar, girar, inclinar, espelhar, lupa, réguas, grade de pixels, colar, imprimir, papel de parede e scanner.
+
+**E o que faltava nele:**
+
+- **Camadas** com opacidade e 15 modos de mesclagem.
+- **Histórico visível:** clique em qualquer etapa para voltar a ela.
+- **Cor e luz** com histograma e prévia ao vivo: exposição, brilho, contraste, saturação, temperatura, tonalidade e matiz.
+- **10 filtros** (preto e branco, sépia, noir, quente, frio, gelo…) e **8 efeitos** (desfoque, nitidez, vinheta, esboço a lápis…).
+- **Varinha mágica, degradê, remoção de fundo** por cor, **clonagem, desfoque e pixelização** com o pincel, para apagar detalhes ou esconder dados.
+- **16 bits por canal:** degradês sem faixas, do arquivo aberto ao arquivo salvo.
+- **Objetos ajustáveis:** formas e colagens continuam soltas, com alças de tamanho e rotação, até você confirmar.
+- **Abas, projeto com camadas (`.dionisio`), salvamento automático** e recuperação depois de uma queda.
+- **OCR:** copie o texto de uma imagem ou exporte como documento editável. Usa o reconhecimento do próprio Windows, sem internet.
+- **Converter vários arquivos** de uma vez.
+- Temas **marfim** e **noite polar**.
+
+<p align="center">
+  <img src="docs/screenshots/filtros.png" width="410" alt="Painel de filtros com miniaturas da própria foto">
+  <img src="docs/screenshots/corte.png" width="410" alt="Corte com a regra dos terços">
+</p>
+
+## Formatos de imagem
+
+<p align="center">
+  <img src="docs/screenshots/salvar.png" width="720" alt="Salvar como, com JPEG XL escolhido, qualidade e tamanho final">
+</p>
+
+| Formato | Abrir | Salvar | Transparência | Sem perda | Profundidade ao salvar |
+|---|:---:|:---:|:---:|:---:|:---:|
+| **JPEG XL** (`.jxl`) | sim | sim | sim | opcional | até 16 bits |
+| **AVIF** (`.avif`) | sim | sim | sim | não | até 12 bits |
+| **HEIC** (`.heic`) | sim | sim ¹ | não | não | 8 bits |
+| **WebP** | sim | sim | sim | opcional | 8 bits |
+| PNG, TIFF, PSD ² | sim | sim | sim | sim | até 16 bits |
+| JPEG 2000, OpenEXR | sim | sim | sim | JP2 opcional, EXR sim | até 16 bits |
+| JPEG | sim | sim | não | não | 8 bits |
+| BMP, GIF, ICO, TGA, QOI | sim | sim | menos BMP | menos GIF | 8 bits |
+| SVG, RAW de câmera (DNG, CR2, CR3, NEF, ARW…), DDS, HDR, XCF e outros | sim | não | | | |
+| PDF (páginas como imagem) | sim | sim | | | |
+
+¹ Usa o codificador do Windows: requer as extensões HEIF e HEVC da Microsoft Store.<br>
+² O PSD abre a composição pronta e salva achatado. Para guardar camadas, use o projeto `.dionisio`.
+
+**JPG em JPEG XL sem recomprimir:** em "Converter vários arquivos", um JPG vira JXL cerca de 20% menor e pode voltar ao JPG original, bit a bit.
+
+Fotos com perfil de cor diferente (Adobe RGB, Display P3, CMYK) são convertidas para sRGB ao abrir.
+
+## Documentos e impressão
+
+| Saída | Só a imagem | Imagem + texto (OCR) | Só o texto (OCR) |
+|---|:---:|:---:|:---:|
+| **PDF** | sim | sim, pesquisável | sim |
+| **Word** (`.docx`) | sim | sim | sim |
+| **LibreOffice / Google Docs** (`.odt`) | sim | sim | sim |
+| **PowerPoint** (`.pptx`) | sim | | |
+| **RTF** e **HTML** | sim | sim | sim |
+| **TXT** | | | sim |
+
+Vários arquivos abertos podem virar um documento só, uma imagem por página. Tamanho do papel, orientação, margens e escala aparecem na prévia, tanto para exportar quanto para imprimir. Há também o modo pôster, que divide a imagem em várias folhas.
+
+<p align="center">
+  <img src="docs/screenshots/exportar.png" width="410" alt="Exportar para PDF, Word e outros, com prévia da página">
+  <img src="docs/screenshots/imprimir.png" width="410" alt="Imprimir com prévia">
+</p>
+
+## Mais telas
+
+<p align="center">
+  <img src="docs/screenshots/inicio.png" width="410" alt="Tela inicial">
+  <img src="docs/screenshots/editor-escuro.png" width="410" alt="Editor no tema noite polar">
+  <img src="docs/screenshots/lote.png" width="410" alt="Conversão de vários arquivos">
+  <img src="docs/screenshots/sobre.png" width="410" alt="Tela Sobre">
+</p>
+
+A lista completa de atalhos do teclado fica em **Ajuda > Atalhos do teclado**.
+
+## Privacidade
+
+As imagens nunca saem do computador. A única conexão é a consulta à última versão no GitHub, que pode ser desligada em **Arquivo > Preferências**.
+
+## Compilar
+
+Requisitos: Windows, JDK 17 (com `JAVA_HOME`) e PowerShell 7.
+
+```powershell
+.\scripts\get-codecs.ps1     # baixa ImageMagick e libjxl oficiais e confere o SHA-256
+.\gradlew.bat :desktop:run   # executa
+.\gradlew.bat :desktop:test  # testes, inclusive de uso da interface
+.\scripts\build.ps1          # testa e gera os pacotes em dist\
+.\scripts\release.ps1        # publica a release e apaga a anterior
+```
+
+`build.ps1` recria `dist\` a cada execução e remove os resíduos: só a build atual fica no disco.
+
+| Pasta | Conteúdo |
+|---|---|
+| `engine` | Documento em blocos imutáveis, pincéis, formas, filtros e geometria (Skia) |
+| `codec` | Leitura e gravação das imagens, projeto `.dionisio` e ponte com o Windows |
+| `docs` | PDF, Word, ODT, PowerPoint, RTF, HTML e impressão |
+| `ui` | Interface em Compose Multiplatform |
+| `support` | Preferências, atualização e pastas |
+
+As capturas desta página são da interface real, geradas por `.\gradlew.bat :desktop:screenshots`. A foto da lagoa foi criada por IA para servir de exemplo.
+
+## Licenças
+
+O Dionisio usa a [licença MIT](LICENSE). Ele acompanha e utiliza:
+[ImageMagick](https://imagemagick.org/license/) (com libheif e libde265, LGPL 3, e outras bibliotecas listadas no `NOTICE.txt` do pacote),
+[libjxl](https://github.com/libjxl/libjxl) (BSD),
+[Skia](https://skia.org) e [Skiko](https://github.com/JetBrains/skiko),
+[Compose Multiplatform](https://github.com/JetBrains/compose-multiplatform) e Kotlin (Apache 2.0),
+[PDFBox](https://pdfbox.apache.org) (Apache 2.0) e
+[JNA](https://github.com/java-native-access/jna) (Apache 2.0).
+
+---
+
+Feito por [Antônio Rafael](https://antoniorafael.com.br), A&R Software Development.
