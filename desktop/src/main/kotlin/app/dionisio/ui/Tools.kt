@@ -131,11 +131,11 @@ fun ToolRail(ed: Editor, modifier: Modifier = Modifier) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
             groups.forEachIndexed { i, g ->
                 if (i > 0) Box(Modifier.padding(vertical = 4.dp).width(24.dp).height(1.dp).background(pal.line))
-                g.forEach { t -> IconBtn(t.icon, "${t.label} (${t.key})", selected = ed.tool == t, size = 33.dp) { ed.chooseTool(t) } }
+                g.forEach { t -> IconBtn(t.icon, "${t.label} (${t.key})", selected = ed.tool == t, size = 33.dp, help = t.help, side = Side.RIGHT) { ed.chooseTool(t) } }
             }
         }
         Spacer(Modifier.height(8.dp))
-        Tip("Cor 1 (botão esquerdo) e Cor 2 (botão direito). X troca as duas") {
+        Tip("Cor 1 e Cor 2", side = Side.RIGHT) {
             Box(Modifier.size(40.dp)) {
                 Box(Modifier.align(Alignment.BottomEnd)) { ColorChip(Color(ed.color2), 25.dp) { ed.editingSecond = true; ed.sidePanel = true } }
                 ColorChip(Color(ed.color1), 25.dp) { ed.editingSecond = false; ed.sidePanel = true }
@@ -196,7 +196,7 @@ private fun ShapePicker(ed: Editor) {
     var open by remember { mutableStateOf(false) }
     Box {
         Row(
-            Modifier.clip(RoundedCornerShape(8.dp)).background(pal.card).border(1.dp, if (open) pal.accent else pal.line, RoundedCornerShape(8.dp)).clickable { open = true }.padding(start = 9.dp, end = 3.dp, top = 6.dp, bottom = 6.dp),
+            Modifier.hint("Forma a desenhar").clip(RoundedCornerShape(8.dp)).background(pal.card).border(1.dp, if (open) pal.accent else pal.line, RoundedCornerShape(8.dp)).clickable { open = true }.padding(start = 9.dp, end = 3.dp, top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             ShapeIcon(ed.shape)
@@ -206,7 +206,7 @@ private fun ShapePicker(ed: Editor) {
         Popup(open, { open = false }, 250.dp) {
             FlowRow(Modifier.width(250.dp).padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 ShapeKind.entries.forEach { k ->
-                    Tip(k.label) {
+                    Tip(k.label, help = k.help, side = Side.RIGHT) {
                         Box(
                             Modifier.size(37.dp).clip(RoundedCornerShape(8.dp)).background(if (k == ed.shape) pal.ice else Color.Transparent).clickable { ed.actions.commitAll(); ed.shape = k; open = false },
                             contentAlignment = Alignment.Center,
@@ -219,8 +219,8 @@ private fun ShapePicker(ed: Editor) {
 }
 
 @Composable
-private fun Mini(label: String, content: @Composable () -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+private fun Mini(label: String, help: Help? = Guide[label], content: @Composable () -> Unit) {
+    Row(Modifier.hint(label, help), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(label, style = MaterialTheme.typography.bodySmall, color = pal.soft)
         content()
     }
@@ -240,17 +240,17 @@ fun OptionsBar(ed: Editor, input: CanvasInput, modifier: Modifier = Modifier) {
         modifier.fillMaxWidth().height(48.dp).background(pal.panel).horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(ed.tool.label, style = MaterialTheme.typography.titleSmall)
+        Text(ed.tool.label, Modifier.hint(ed.tool.label, ed.tool.help, ed.tool.key), style = MaterialTheme.typography.titleSmall)
         VLine()
         val tab = ed.tab
         when (ed.tool) {
-            Tool.BRUSH -> Picker(BrushKind.entries, ed.brush, Modifier.width(250.dp), { it.label }, leading = { BrushSample(it) }) { ed.brush = it }
+            Tool.BRUSH -> Picker(BrushKind.entries, ed.brush, Modifier.hint("Tipo de pincel").width(250.dp), { it.label }, leading = { BrushSample(it) }, help = { it.help }) { ed.brush = it }
             Tool.SHAPE -> {
                 ShapePicker(ed)
-                Picker(StrokeKind.entries, ed.shapeStyle.stroke, Modifier.width(122.dp), { it.label }) { ed.shapeStyle = ed.shapeStyle.copy(stroke = it) }
-                if (!ed.shape.isLine) Picker(FillKind.entries, ed.shapeStyle.fill, Modifier.width(158.dp), { it.label }) { ed.shapeStyle = ed.shapeStyle.copy(fill = it) }
+                Picker(StrokeKind.entries, ed.shapeStyle.stroke, Modifier.hint("Contorno da forma").width(122.dp), { it.label }) { ed.shapeStyle = ed.shapeStyle.copy(stroke = it) }
+                if (!ed.shape.isLine) Picker(FillKind.entries, ed.shapeStyle.fill, Modifier.hint("Preenchimento da forma").width(158.dp), { it.label }) { ed.shapeStyle = ed.shapeStyle.copy(fill = it) }
             }
-            Tool.RETOUCH -> Segmented(Retouch.entries.map { it to it.label }, ed.retouch) { ed.retouch = it }
+            Tool.RETOUCH -> Segmented(Retouch.entries.map { it to it.label }, ed.retouch, help = { it.help }) { ed.retouch = it }
             Tool.GRADIENT -> {
                 Segmented(listOf(false to "Linear", true to "Radial"), ed.gradientRadial) { ed.gradientRadial = it }
                 Segmented(listOf(false to "Cor 1 → Cor 2", true to "Cor 1 → transparente"), ed.gradientToTransparent) { ed.gradientToTransparent = it }
@@ -260,7 +260,7 @@ fun OptionsBar(ed: Editor, input: CanvasInput, modifier: Modifier = Modifier) {
                 val h = tab?.state?.height ?: 1
                 val ratios = listOf("Livre" to null, "Original" to w.toFloat() / h, "Quadrado 1:1" to 1f, "Foto 3:2" to 1.5f, "Foto 2:3" to 2 / 3f, "4:3" to 4 / 3f, "3:4" to 0.75f, "Vídeo 16:9" to 16 / 9f, "Vertical 9:16" to 9 / 16f, "Post 4:5" to 0.8f, "Documento A4" to 210 / 297f)
                 Mini("Proporção") {
-                    Picker(ratios, ratios.firstOrNull { it.second == ed.cropRatio } ?: ratios[0], Modifier.width(150.dp), { it.first }) {
+                    Picker(ratios, ratios.firstOrNull { it.second == ed.cropRatio } ?: ratios[0], Modifier.width(150.dp), { it.first }, help = { Guide[it.first] }) {
                         ed.cropRatio = it.second
                         tab?.let(input::applyRatio)
                     }
@@ -271,8 +271,8 @@ fun OptionsBar(ed: Editor, input: CanvasInput, modifier: Modifier = Modifier) {
             }
             Tool.TEXT -> {
                 val o = ed.textStyle
-                Picker(fonts, o.font, Modifier.width(190.dp), { it }) { ed.textStyle = o.copy(font = it) }
-                NumberField(o.size.toFloat(), 4f..1000f, Modifier.width(82.dp), "px", live = true) { ed.textStyle = o.copy(size = it.roundToInt()) }
+                Picker(fonts, o.font, Modifier.hint("Fonte").width(190.dp), { it }) { ed.textStyle = o.copy(font = it) }
+                NumberField(o.size.toFloat(), 4f..1000f, Modifier.hint("Tamanho do texto").width(82.dp), "px", live = true) { ed.textStyle = o.copy(size = it.roundToInt()) }
                 Row {
                     IconBtn(Icons.Outlined.FormatBold, "Negrito", selected = o.bold) { ed.textStyle = o.copy(bold = !o.bold) }
                     IconBtn(Icons.Outlined.FormatItalic, "Itálico", selected = o.italic) { ed.textStyle = o.copy(italic = !o.italic) }

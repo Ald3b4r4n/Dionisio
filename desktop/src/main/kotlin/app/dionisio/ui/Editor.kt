@@ -168,6 +168,8 @@ class Editor(val settings: Settings, val scope: CoroutineScope) {
     var fullscreen by mutableStateOf(false)
     var grid by mutableStateOf(settings.flag("grade", true))
     var rulers by mutableStateOf(settings.flag("reguas", true))
+    var explain by mutableStateOf(settings.flag("explicacoes", true))
+    val hints = Hints()
     var theme by mutableStateOf(ThemeMode.entries.firstOrNull { it.name == settings["tema"] } ?: ThemeMode.LIGHT)
     var sidePanel by mutableStateOf(settings.flag("painel", true))
     var cursor by mutableStateOf<Point?>(null)
@@ -189,6 +191,11 @@ class Editor(val settings: Settings, val scope: CoroutineScope) {
     fun toggleRulers() {
         rulers = !rulers
         settings["reguas"] = "$rulers"
+    }
+
+    fun toggleExplain() {
+        explain = !explain
+        settings["explicacoes"] = "$explain"
     }
 
     fun toggleGrid() {

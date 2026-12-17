@@ -157,6 +157,23 @@ fun main(args: Array<String>) {
             s.settle()
             s.shot(File(out, "editor.png"))
 
+            // Explicações ao passar o mouse: em uma ferramenta e em um item de menu.
+            fun hover(x: Int, y: Int) {
+                s.pointer(PointerEventType.Move, Offset(x.toFloat(), y.toFloat()), false)
+                val end = System.currentTimeMillis() + 900
+                while (System.currentTimeMillis() < end) s.settle(1)
+            }
+            fun press(x: Int, y: Int) {
+                for (e in listOf(PointerEventType.Move, PointerEventType.Press, PointerEventType.Release)) s.pointer(e, Offset(x.toFloat(), y.toFloat()), e == PointerEventType.Press)
+                s.settle(20)
+            }
+            hover(34, 321)
+            s.shot(File(out, "ajuda-ferramenta.png"))
+            press(93, 28)
+            hover(200, 330)
+            s.shot(File(out, "ajuda-menu.png"))
+            press(1150, 985)
+
             s.ui { ed.actions.commitAll(); ed.actions.selectLayer(0); ed.actions.openAdjust(AdjustPanel.Looks) }
             s.idle()
             s.shot(File(out, "filtros.png"))
@@ -168,8 +185,8 @@ fun main(args: Array<String>) {
             s.ui { ed.backToPreviousTool(); ed.dialog = Dialog.Save(ed.tab!!) }
             Thread.sleep(600)
             s.settle(40)
-            for (e in listOf(PointerEventType.Move, PointerEventType.Press, PointerEventType.Release)) s.pointer(e, androidx.compose.ui.geometry.Offset(460f, 470f), e == PointerEventType.Press)
-            s.settle(10)
+            press(460, 470)
+            s.pointer(PointerEventType.Move, Offset(1150f, 985f), false)
             Thread.sleep(6000)
             s.shot(File(out, "salvar.png"))
             s.ui { ed.dialog = Dialog.ExportDoc }

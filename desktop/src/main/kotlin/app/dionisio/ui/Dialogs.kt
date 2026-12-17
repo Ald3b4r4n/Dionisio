@@ -78,14 +78,14 @@ import kotlinx.coroutines.withContext
 
 /** Botão principal; Enter também o aciona. */
 @Composable
-fun RowScope.Primary(ed: Editor, text: String, enabled: Boolean = true, onClick: () -> Unit) {
+fun RowScope.Primary(ed: Editor, text: String, enabled: Boolean = true, help: Help? = Guide[text], onClick: () -> Unit) {
     SideEffect { ed.primary = if (enabled) onClick else null }
     DisposableEffect(Unit) { onDispose { ed.primary = null } }
-    AppButton(text, kind = Btn.PRIMARY, enabled = enabled, onClick = onClick)
+    AppButton(text, kind = Btn.PRIMARY, enabled = enabled, help = help, onClick = onClick)
 }
 
 @Composable
-fun RowScope.Cancel(ed: Editor, text: String = "Cancelar") = AppButton(text, kind = Btn.GHOST) { ed.dialog = null }
+fun RowScope.Cancel(ed: Editor, text: String = "Cancelar", help: Help? = Guide[text]) = AppButton(text, kind = Btn.GHOST, help = help) { ed.dialog = null }
 
 /** Versão reduzida da imagem para prévias, com fundo opcional. */
 fun reduced(s: DocState, side: Int, matte: Int? = null): ImageBitmap {
@@ -132,7 +132,7 @@ fun Dialogs(ed: Editor) {
 }
 
 @Composable
-private fun Message(ed: Editor, title: String, text: String) = Sheet(title, 480.dp, { ed.dialog = null }, buttons = { Primary(ed, "Entendi") { ed.dialog = null } }) { Text(text) }
+private fun Message(ed: Editor, title: String, text: String) = Sheet(title, 480.dp, { ed.dialog = null }, buttons = { Primary(ed, "Entendi", help = Guide["Fechar a janela"]) { ed.dialog = null } }) { Text(text) }
 
 // ---- Novo
 
@@ -164,13 +164,13 @@ private fun NewSheet(ed: Editor) {
     }) {
         for (row in presets.chunked(3)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             row.forEach { p ->
-                Choice(p.w == w && p.h == h, Modifier.weight(1f), { w = p.w; h = p.h; dpi = p.dpi }) {
+                Choice(p.w == w && p.h == h, Modifier.weight(1f), p.label, onClick = { w = p.w; h = p.h; dpi = p.dpi }) {
                     Text(p.label, style = MaterialTheme.typography.labelLarge)
                     Text(p.about, style = MaterialTheme.typography.labelSmall, color = pal.soft)
                 }
             }
         }
-        LabeledRow("Tamanho") {
+        LabeledRow("Tamanho", help = Guide["Tamanho da imagem"]) {
             val dec = if (unit == Measure.PX) 0 else 2
             NumberField(fromPx(w, unit, dpi), 0.01f..30_000f, Modifier.width(96.dp), decimals = dec) { w = toPx(it, unit, dpi) }
             Text("×", Modifier.padding(horizontal = 8.dp), color = pal.soft)
@@ -179,8 +179,8 @@ private fun NewSheet(ed: Editor) {
             Segmented(Measure.entries.map { it to it.label }, unit) { unit = it }
         }
         LabeledRow("Resolução") { NumberField(dpi, 10f..2400f, Modifier.width(110.dp), "dpi") { dpi = it } }
-        LabeledRow("Fundo") { Segmented(listOf(0 to "Branco", 1 to "Cor 2", 2 to "Transparente"), back) { back = it } }
-        LabeledRow("Cor") { Segmented(Depth.entries.map { it to it.label }, depth) { depth = it } }
+        LabeledRow("Fundo") { Segmented(listOf(0 to "Branco", 1 to "Cor 2", 2 to "Transparente"), back, help = { Guide[listOf("Fundo branco", "Fundo na Cor 2 do painel", "Fundo transparente")[it]] }) { back = it } }
+        LabeledRow("Cor", help = Guide["Profundidade de cor"]) { Segmented(Depth.entries.map { it to it.label }, depth, help = { it.help }) { depth = it } }
         if (w.toLong() * h > 120_000_000) Text("Uma imagem deste tamanho pede bastante memória.", style = MaterialTheme.typography.bodySmall, color = pal.danger)
     }
 }
@@ -193,7 +193,7 @@ private fun FormatGrid(selected: ImageFormat?, onSelect: (ImageFormat) -> Unit) 
     fun rows(list: List<ImageFormat>, n: Int) = list.chunked(n).forEach { row ->
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             row.forEach { f ->
-                Choice(f == selected, Modifier.weight(1f), { onSelect(f) }) {
+                Choice(f == selected, Modifier.weight(1f), f.label, f.help, { onSelect(f) }) {
                     Text(f.label, style = MaterialTheme.typography.labelLarge)
                     if (n <= 4) Text(f.about, style = MaterialTheme.typography.labelSmall, color = pal.soft, maxLines = 3, minLines = 3)
                 }
@@ -241,14 +241,14 @@ private fun SaveSheet(ed: Editor, d: Dialog.Save) {
         }
         Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = if (size?.isFailure == true) pal.danger else pal.soft, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Cancel(ed)
-        Primary(ed, "Salvar…") {
+        Primary(ed, "Salvar…", help = Guide["Gravar o arquivo"]) {
             val ext = if (project) Project.EXT else f.ext
             val file = ed.pickSave("Salvar como", ed.baseName(t), ext) ?: return@Primary
             ed.dialog = null
             if (project) ed.saveProject(t, file, d.then) else ed.saveImage(t, file, f, options, d.then)
         }
     }) {
-        Choice(project, Modifier.fillMaxWidth(), { project = true }) {
+        Choice(project, Modifier.fillMaxWidth(), "Projeto do Dionisio", onClick = { project = true }) {
             Text("Projeto do Dionisio (.${Project.EXT})", style = MaterialTheme.typography.labelLarge)
             Text("Guarda camadas, transparência e 16 bits para continuar editando depois", style = MaterialTheme.typography.labelSmall, color = pal.soft)
         }
@@ -291,7 +291,7 @@ private fun ResizeSheet(ed: Editor, t: Tab) {
         Primary(ed, "Redimensionar", w != w0 || h != h0) { ed.dialog = null; ed.actions.resize(w, h, q) }
     }) {
         LabeledRow("Medida") { Segmented(listOf(false to "Pixels", true to "Porcentagem"), percent) { percent = it } }
-        LabeledRow("Tamanho") {
+        LabeledRow("Tamanho", help = Guide["Redimensionar"]) {
             if (percent) {
                 NumberField(w * 100f / w0, 0.1f..10_000f, Modifier.width(96.dp), "%", decimals = 1) { setW((w0 * it / 100).roundToInt()) }
                 Text("×", Modifier.padding(horizontal = 8.dp), color = pal.soft)
@@ -309,7 +309,7 @@ private fun ResizeSheet(ed: Editor, t: Tab) {
                 listOf(25, 50, 75, 150, 200).forEach { p -> AppButton("$p%") { lock = true; setW((w0 * p / 100f).roundToInt()) } }
             }
         }
-        LabeledRow("Método") { Picker(Resample.entries, q, Modifier.weight(1f), { it.label }) { q = it } }
+        LabeledRow("Método") { Picker(Resample.entries, q, Modifier.weight(1f), { it.label }, help = { it.help }) { q = it } }
     }
 }
 
@@ -326,7 +326,7 @@ private fun CanvasSizeSheet(ed: Editor, t: Tab) {
         Primary(ed, "Aplicar", w != w0 || h != h0) { ed.dialog = null; ed.actions.canvasSize(w, h, (w - w0) * ax / 2, (h - h0) * ay / 2) }
     }) {
         Text("Aumenta ou reduz a área de desenho sem esticar a imagem. No fundo, a área nova recebe a Cor 2.", color = pal.soft)
-        LabeledRow("Tamanho") {
+        LabeledRow("Tamanho", help = Guide["Novo tamanho da tela"]) {
             NumberField(w.toFloat(), 1f..30_000f, Modifier.width(96.dp), "px") { w = it.roundToInt() }
             Text("×", Modifier.padding(horizontal = 8.dp), color = pal.soft)
             NumberField(h.toFloat(), 1f..30_000f, Modifier.width(96.dp), "px") { h = it.roundToInt() }
@@ -393,7 +393,7 @@ private fun PdfSheet(ed: Editor, d: Dialog.Pdf) {
     Sheet("Abrir PDF", 470.dp, { ed.dialog = null }, buttons = {
         Text(if (pages.size == 1) "1 página" else "${pages.size} páginas", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = pal.soft)
         Cancel(ed)
-        Primary(ed, "Abrir", pages.size in 1..40) {
+        Primary(ed, "Abrir", pages.size in 1..40, Guide["Abrir as páginas"]) {
             ed.dialog = null
             ed.busy("Abrindo ${d.file.name}…", "Não foi possível abrir o PDF", {
                 pages.mapIndexed { i, p ->
@@ -439,7 +439,7 @@ private fun UnsavedSheet(ed: Editor, d: Dialog.Unsaved) {
 @Composable
 private fun RecoverSheet(ed: Editor, d: Dialog.Recover) {
     Sheet("Recuperar imagens", 470.dp, {}, buttons = {
-        AppButton("Descartar", kind = Btn.DANGER) { ed.dialog = null; ed.discardRecovery(d.items) }
+        AppButton("Descartar", kind = Btn.DANGER, help = Guide["Descartar as cópias"]) { ed.dialog = null; ed.discardRecovery(d.items) }
         Spacer(Modifier.weight(1f))
         Primary(ed, "Recuperar") { ed.dialog = null; ed.recover(d.items) }
     }) {
@@ -464,7 +464,7 @@ private fun BatchSheet(ed: Editor) {
         Text(dir?.let { "Salvar em ${it.path}" } ?: "Adicione as imagens a converter", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = pal.soft, maxLines = 1, overflow = TextOverflow.Ellipsis)
         AppButton("Pasta…", icon = Icons.Outlined.FolderOpen, kind = Btn.GHOST, enabled = files.isNotEmpty()) { ed.pickFolder("Pasta de destino", dir)?.let { out = it } }
         Cancel(ed)
-        Primary(ed, if (files.size < 2) "Converter" else "Converter ${files.size}", files.isNotEmpty()) {
+        Primary(ed, if (files.size < 2) "Converter" else "Converter ${files.size}", files.isNotEmpty(), Guide["Converter"]) {
             val list = files.toList()
             val target = dir!!
             val o = SaveOptions(quality, lossless)
@@ -541,12 +541,12 @@ private fun OcrSheet(ed: Editor, t: Tab) {
         value = r.exceptionOrNull()?.message ?: if (text.isBlank()) "Nenhum texto foi reconhecido." else ""
     }
     Sheet("Reconhecer texto", 620.dp, { ed.dialog = null }, scroll = false, buttons = {
-        Cancel(ed, "Fechar")
+        Cancel(ed, "Fechar", Guide["Fechar a janela"])
         AppButton("Salvar em TXT…", enabled = text.isNotBlank()) {
             ed.pickSave("Salvar texto", ed.baseName(t), "txt")?.let { f -> runCatching { f.writeText(text.replace("\n", "\r\n")) }.onSuccess { ed.toast("Salvo em ${f.name}") }.onFailure { ed.fail("Não foi possível salvar", it) } }
         }
         AppButton("Criar Word…", enabled = text.isNotBlank()) { ed.settings["doc.formato"] = DocFormat.DOCX.name; ed.settings["doc.texto"] = TextMode.TEXT.name; ed.dialog = Dialog.ExportDoc }
-        AppButton("Copiar", icon = Icons.Outlined.ContentCopy, kind = Btn.PRIMARY, enabled = text.isNotBlank()) { ed.actions.copyText(text) }
+        AppButton("Copiar", icon = Icons.Outlined.ContentCopy, kind = Btn.PRIMARY, enabled = text.isNotBlank(), help = Guide["Copiar o texto"]) { ed.actions.copyText(text) }
     }) {
         LabeledRow("Idioma") { Picker(langs, lang, Modifier.weight(1f), { it.second }) { lang = it } }
         if (state.isNotEmpty()) Text(state, color = pal.soft)
@@ -565,17 +565,17 @@ private fun PropertiesSheet(ed: Editor, t: Tab) {
     val st = t.state
     var dpi by remember { mutableFloatStateOf(t.doc.dpi) }
     Sheet("Propriedades da imagem", 480.dp, { ed.dialog = null }, buttons = {
-        Primary(ed, "Fechar") { ed.dialog = null }
+        Primary(ed, "Fechar", help = Guide["Fechar a janela"]) { ed.dialog = null }
     }) {
         @Composable
-        fun info(a: String, b: String) = LabeledRow(a) { Text(b, Modifier.weight(1f)) }
+        fun info(a: String, b: String, help: Help? = Guide[a]) = LabeledRow(a, help = help) { Text(b, Modifier.weight(1f)) }
         val ref = t.doc.fileRef
         info("Arquivo", ref?.file?.path ?: "Ainda não foi salvo")
         if (ref != null) info("No disco", "${Format.bytes(ref.file.length())} · ${ImageFormat.byId(ref.formatId)?.label ?: "Projeto do Dionisio"}")
         info("Dimensões", "${st.width} × ${st.height} px · ${megapixels(st.width, st.height)}")
         info("Impressa", "%.1f × %.1f cm".format(st.width / dpi * 2.54, st.height / dpi * 2.54))
-        info("Cor", "${t.doc.depth.label}, sRGB")
-        info("Camadas", "${st.layers.size}")
+        info("Cor", "${t.doc.depth.label}, sRGB", Guide["Cor da imagem"])
+        info("Camadas", "${st.layers.size}", Guide["Quantas camadas"])
         info("Memória", Format.bytes(t.doc.retainedBytes()) + " com o histórico")
         LabeledRow("Resolução") {
             NumberField(dpi, 10f..2400f, Modifier.width(110.dp), "dpi") {
@@ -594,11 +594,11 @@ private fun PropertiesSheet(ed: Editor, t: Tab) {
 @Composable
 private fun PreferencesSheet(ed: Editor) {
     var check by remember { mutableStateOf(ed.settings.flag("atualizar", true)) }
-    Sheet("Preferências", 520.dp, { ed.dialog = null }, buttons = { Primary(ed, "Concluído") { ed.dialog = null } }) {
+    Sheet("Preferências", 520.dp, { ed.dialog = null }, buttons = { Primary(ed, "Concluído", help = Guide["Fechar a janela"]) { ed.dialog = null } }) {
         SectionTitle("Aparência")
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             ThemeMode.entries.forEach { m ->
-                Choice(ed.theme == m, Modifier.weight(1f), { ed.chooseTheme(m) }) {
+                Choice(ed.theme == m, Modifier.weight(1f), m.label, m.help, { ed.chooseTheme(m) }) {
                     val pair = when (m) { ThemeMode.LIGHT -> Ivory to Ivory; ThemeMode.DARK -> PolarNight to PolarNight; ThemeMode.SYSTEM -> Ivory to PolarNight }
                     Row(Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(7.dp)).border(1.dp, pal.line, RoundedCornerShape(7.dp))) {
                         pair.toList().forEach { p ->
@@ -615,14 +615,15 @@ private fun PreferencesSheet(ed: Editor) {
         Toggle("Réguas", ed.rulers, Modifier.fillMaxWidth(), "Medidas em pixels ao redor da imagem") { ed.toggleRulers() }
         Toggle("Grade de pixels", ed.grid, Modifier.fillMaxWidth(), "Aparece a partir de 800% de zoom") { ed.toggleGrid() }
         Toggle("Painel lateral", ed.sidePanel, Modifier.fillMaxWidth(), "Cores, camadas e histórico") { ed.togglePanel() }
+        Toggle("Explicações ao passar o mouse", ed.explain, Modifier.fillMaxWidth(), "Diz o que cada função faz, como usar e um exemplo") { ed.toggleExplain() }
         SectionTitle("Windows")
         Toggle("Procurar atualização ao abrir", check, Modifier.fillMaxWidth(), "Consulta a última versão publicada no GitHub") { check = it; ed.settings["atualizar"] = "$it" }
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.hint("Programa padrão para imagens", side = Side.RIGHT), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Programa padrão para imagens")
                 Text(if (Paths.installed) "O Windows abre as Configurações para você escolher os formatos" else "Disponível na versão instalada", style = MaterialTheme.typography.bodySmall, color = pal.soft)
             }
-            AppButton("Escolher…", enabled = Paths.installed) {
+            AppButton("Escolher…", enabled = Paths.installed, help = Guide["Programa padrão para imagens"]) {
                 FileAssociations.register(Paths.appExe!!).onSuccess { FileAssociations.openDefaultAppsSettings() }.onFailure { ed.fail("Não foi possível registrar", it) }
             }
         }
@@ -631,7 +632,7 @@ private fun PreferencesSheet(ed: Editor) {
 
 @Composable
 private fun ShortcutsSheet(ed: Editor) {
-    Sheet("Atalhos do teclado", 860.dp, { ed.dialog = null }, buttons = { Primary(ed, "Fechar") { ed.dialog = null } }) {
+    Sheet("Atalhos do teclado", 860.dp, { ed.dialog = null }, buttons = { Primary(ed, "Fechar", help = Guide["Fechar a janela"]) { ed.dialog = null } }) {
         Row(horizontalArrangement = Arrangement.spacedBy(26.dp)) {
             listOf(listOf(0, 5), listOf(1, 2), listOf(3, 4)).forEach { col ->
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {

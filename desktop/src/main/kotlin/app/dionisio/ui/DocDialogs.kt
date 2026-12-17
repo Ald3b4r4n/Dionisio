@@ -69,7 +69,7 @@ private fun PagesPreview(tabs: List<Tab>, setup: PageSetup, gray: Boolean, textO
     val total = remember(tabs, setup) { tabs.sumOf { t -> PageLayout.pages(setup, t.state.width, t.state.height, t.doc.dpi).size } }
     val p = pal
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Canvas(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(12.dp)).background(p.desk).padding(14.dp)) {
+        Canvas(Modifier.fillMaxWidth().weight(1f).hint("Prévia das páginas").clip(RoundedCornerShape(12.dp)).background(p.desk).padding(14.dp)) {
             val n = pages.size.coerceIn(1, 16)
             val cols = if (setup.scaling == Scaling.POSTER && tabs.size == 1) setup.posterCols else ceil(sqrt(n * size.width / size.height / (pages[0].first.width / pages[0].first.height))).toInt().coerceIn(1, n)
             val rows = (n + cols - 1) / cols
@@ -116,10 +116,10 @@ private fun DrawScope.textLines(o: Offset, w: Float, h: Float, m: Float) {
 
 @Composable
 private fun SetupFields(s: PageSetup, papers: List<Paper>, onChange: (PageSetup) -> Unit) {
-    LabeledRow("Papel") { Picker(papers, s.paper, Modifier.weight(1f), { it.label }) { onChange(s.copy(paper = it)) } }
+    LabeledRow("Papel") { Picker(papers, s.paper, Modifier.weight(1f), { it.label }, help = { it.help }) { onChange(s.copy(paper = it)) } }
     if (s.paper != Paper.IMAGE) {
-        LabeledRow("Orientação") { Segmented(Orientation.entries.map { it to it.label }, s.orientation) { onChange(s.copy(orientation = it)) } }
-        LabeledRow("Tamanho") { Picker(Scaling.entries, s.scaling, Modifier.weight(1f), { it.label }) { onChange(s.copy(scaling = it)) } }
+        LabeledRow("Orientação") { Segmented(Orientation.entries.map { it to it.label }, s.orientation, help = { it.help }) { onChange(s.copy(orientation = it)) } }
+        LabeledRow("Tamanho", help = Guide["Tamanho na página"]) { Picker(Scaling.entries, s.scaling, Modifier.weight(1f), { it.label }, help = { it.help }) { onChange(s.copy(scaling = it)) } }
         if (s.scaling == Scaling.PERCENT) LabeledRow("Escala") { NumberField(s.percent.toFloat(), 1f..2000f, Modifier.width(100.dp), "%") { onChange(s.copy(percent = it.roundToInt())) } }
         if (s.scaling == Scaling.POSTER) LabeledRow("Folhas") {
             NumberField(s.posterCols.toFloat(), 1f..10f, Modifier.width(74.dp)) { onChange(s.copy(posterCols = it.roundToInt())) }
@@ -158,7 +158,7 @@ fun ExportSheet(ed: Editor, t: Tab) {
     val textOnly = f == DocFormat.TXT || mode == TextMode.TEXT
     Sheet("Exportar documento", 920.dp, { ed.dialog = null }, scroll = false, buttons = {
         Cancel(ed)
-        Primary(ed, "Exportar ${f.label}…") {
+        Primary(ed, "Exportar ${f.label}…", help = Guide["Exportar"]) {
             val file = ed.pickSave("Exportar ${f.label}", ed.baseName(t), f.ext) ?: return@Primary
             st["doc.formato"] = f.name
             st["doc.texto"] = mode.name
@@ -174,7 +174,7 @@ fun ExportSheet(ed: Editor, t: Tab) {
             Column(Modifier.weight(1.25f).verticalScroll(rememberScrollState()).padding(end = 4.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
                 for (row in DocFormat.entries.chunked(4)) Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     row.forEach { d ->
-                        Choice(d == f, Modifier.weight(1f), { f = d }) {
+                        Choice(d == f, Modifier.weight(1f), d.label, d.help, { f = d }) {
                             Text(d.label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
                             Text(d.about, style = MaterialTheme.typography.labelSmall, color = pal.soft, minLines = 2, maxLines = 2)
                         }
@@ -185,7 +185,7 @@ fun ExportSheet(ed: Editor, t: Tab) {
                 if (modes.size > 1) {
                     SectionTitle("Conteúdo")
                     modes.forEach { m ->
-                        Choice(m == mode, Modifier.fillMaxWidth(), { text = m }) {
+                        Choice(m == mode, Modifier.fillMaxWidth(), m.label, m.help, { text = m }) {
                             Text(if (f == DocFormat.PDF && m == TextMode.IMAGE_TEXT) "PDF pesquisável" else m.label, style = MaterialTheme.typography.labelLarge)
                             Text(if (f == DocFormat.PDF && m == TextMode.IMAGE_TEXT) "Reconhece o texto (OCR) e o deixa selecionável sobre a imagem" else m.about, style = MaterialTheme.typography.labelSmall, color = pal.soft)
                         }
@@ -246,7 +246,7 @@ fun PrintSheet(ed: Editor, t: Tab) {
                 }
                 WhichImages(ed, all) { all = it }
                 LabeledRow("Cópias") { NumberField(copies.toFloat(), 1f..99f, Modifier.width(80.dp)) { copies = it.roundToInt() } }
-                LabeledRow("Cor") { Segmented(listOf(false to "Colorida", true to "Tons de cinza"), gray) { gray = it } }
+                LabeledRow("Cor", help = Guide["Cor da impressão"]) { Segmented(listOf(false to "Colorida", true to "Tons de cinza"), gray) { gray = it } }
                 SetupFields(setup, Paper.entries.filter { it != Paper.IMAGE }) { setup = it }
             }
             PagesPreview(tabs, setup, gray, false, Modifier.weight(1f))

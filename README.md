@@ -34,7 +34,14 @@ Não é preciso ter Java. Os arquivos não têm assinatura digital paga, então 
 
 **Tudo do Paint:** lápis, 10 pincéis, borracha, balde, conta-gotas, texto, 25 formas (com curva e polígono), seleção retangular e livre, recorte, redimensionar, girar, inclinar, espelhar, lupa, réguas, grade de pixels, colar, imprimir, papel de parede e scanner.
 
-**E o que faltava nele:**
+**Explica-se sozinho:** passe o mouse sobre qualquer ferramenta, menu ou opção e um cartão diz o que ela faz, como usar e quando serve, com um exemplo. Quem já conhece pode desligar em **Ajuda > Explicações ao passar o mouse**.
+
+<p align="center">
+  <img src="docs/screenshots/ajuda-ferramenta.png" width="410" alt="Cartão que explica a ferramenta Cortar ao passar o mouse">
+  <img src="docs/screenshots/ajuda-menu.png" width="410" alt="Cartão que explica o item Imprimir do menu Arquivo">
+</p>
+
+**E o que faltava no Paint:**
 
 - **Camadas** com opacidade e 15 modos de mesclagem.
 - **Histórico visível:** clique em qualquer etapa para voltar a ela.

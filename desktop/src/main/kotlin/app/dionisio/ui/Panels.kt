@@ -38,6 +38,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -57,6 +58,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -79,7 +81,8 @@ import org.jetbrains.skia.Image as SkImage
 @Composable
 fun SidePanel(ed: Editor, tab: Tab, modifier: Modifier = Modifier) {
     val adjust = ed.actions.adjust
-    Column(modifier.width(288.dp).fillMaxHeight().background(pal.panel)) {
+    val frame = remember { Frame() }
+    CompositionLocalProvider(LocalFrame provides frame) { Column(modifier.width(288.dp).fillMaxHeight().onGloballyPositioned { frame.at = it }.background(pal.panel)) {
         if (adjust != null) {
             AdjustView(ed, tab, adjust)
         } else {
@@ -91,7 +94,7 @@ fun SidePanel(ed: Editor, tab: Tab, modifier: Modifier = Modifier) {
                 HistorySection(ed, tab)
             }
         }
-    }
+    } }
 }
 
 @Composable
@@ -149,17 +152,17 @@ private fun ColorSection(ed: Editor) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ColorTab("Cor 1", ed.color1, !ed.editingSecond, Modifier.weight(1f)) { ed.editingSecond = false }
             ColorTab("Cor 2", ed.color2, ed.editingSecond, Modifier.weight(1f)) { ed.editingSecond = true }
-            IconBtn(Icons.Outlined.SwapHoriz, "Trocar as cores (X)") { ed.color1 = ed.color2.also { ed.color2 = ed.color1 } }
+            IconBtn(Icons.Outlined.SwapHoriz, "Trocar as cores (X)", side = Side.LEFT) { ed.color1 = ed.color2.also { ed.color2 = ed.color1 } }
         }
         val pure = Color(java.awt.Color.HSBtoRGB(h, 1f, 1f))
-        Canvas(Modifier.fillMaxWidth().height(116.dp).clip(RoundedCornerShape(10.dp)).scrub { x, y -> put(h, x, 1 - y) }) {
+        Canvas(Modifier.hint("Escolher a cor", side = Side.LEFT).fillMaxWidth().height(116.dp).clip(RoundedCornerShape(10.dp)).scrub { x, y -> put(h, x, 1 - y) }) {
             drawRect(Brush.horizontalGradient(listOf(Color.White, pure)))
             drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black)))
             val o = Offset((s * size.width).coerceIn(6f, size.width - 6f), ((1 - v) * size.height).coerceIn(6f, size.height - 6f))
             drawCircle(Color.White, 7.dp.toPx(), o, style = Stroke(2.5.dp.toPx()))
             drawCircle(Color.Black.copy(alpha = 0.45f), 8.5.dp.toPx(), o, style = Stroke(1.dp.toPx()))
         }
-        Canvas(Modifier.fillMaxWidth().height(14.dp).clip(RoundedCornerShape(7.dp)).scrub { x, _ -> put(min(x, 0.9999f), if (s == 0f) 1f else s, if (v == 0f) 1f else v) }) {
+        Canvas(Modifier.hint("Faixa de cores", side = Side.LEFT).fillMaxWidth().height(14.dp).clip(RoundedCornerShape(7.dp)).scrub { x, _ -> put(min(x, 0.9999f), if (s == 0f) 1f else s, if (v == 0f) 1f else v) }) {
             drawRect(Brush.horizontalGradient(List(13) { Color(java.awt.Color.HSBtoRGB(it / 12f, 0.85f, 0.95f)) }))
             val o = Offset((h * size.width).coerceIn(7f, size.width - 7f), size.height / 2)
             drawCircle(Color.White, size.height / 2 - 1, o, style = Stroke(2.5.dp.toPx()))
@@ -171,16 +174,16 @@ private fun ColorSection(ed: Editor) {
                 val full = if (t.length == 3) t.map { "$it$it" }.joinToString("") else t
                 full.takeIf { it.length == 6 }?.toIntOrNull(16)?.let(::set) ?: run { hex = "%06X".format(color and 0xFFFFFF) }
             }
-            Field(hex, Modifier.width(78.dp), onEnter = ::commit, onFocusLost = ::commit) { hex = it.take(7) }
+            Field(hex, Modifier.hint("Código da cor", side = Side.LEFT).width(78.dp), onEnter = ::commit, onFocusLost = ::commit) { hex = it.take(7) }
             listOf("R" to 16, "G" to 8, "B" to 0).forEach { (n, shift) ->
-                NumberField((color shr shift and 255).toFloat(), 0f..255f, Modifier.weight(1f), n) { set((color and (255 shl shift).inv()) or (it.roundToInt() shl shift)) }
+                NumberField((color shr shift and 255).toFloat(), 0f..255f, Modifier.weight(1f).hint("Vermelho, verde e azul", side = Side.LEFT), n) { set((color and (255 shl shift).inv()) or (it.roundToInt() shl shift)) }
             }
         }
         for (row in paletteColors.chunked(10)) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             row.forEach { c -> Swatch(Color(c), 21.dp, selected = c == color) { set(c) } }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.5.dp), verticalAlignment = Alignment.CenterVertically) {
-            Tip("Guardar a cor atual") {
+            Tip("Guardar a cor atual", side = Side.LEFT) {
                 Box(Modifier.size(21.dp).clip(RoundedCornerShape(11.dp)).border(1.dp, pal.faint, RoundedCornerShape(11.dp)).clickable { ed.addCustomColor(color) }, contentAlignment = Alignment.Center) {
                     Icon(Icons.Outlined.Add, null, Modifier.size(14.dp), tint = pal.soft)
                 }
@@ -194,7 +197,7 @@ private fun ColorSection(ed: Editor) {
 @Composable
 private fun ColorTab(label: String, c: Int, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
     Row(
-        modifier.clip(RoundedCornerShape(9.dp)).background(if (on) pal.ice else Color.Transparent).border(1.dp, if (on) pal.accent else pal.line, RoundedCornerShape(9.dp)).clickable(onClick = onClick).padding(5.dp),
+        modifier.hint(label, side = Side.LEFT).clip(RoundedCornerShape(9.dp)).background(if (on) pal.ice else Color.Transparent).border(1.dp, if (on) pal.accent else pal.line, RoundedCornerShape(9.dp)).clickable(onClick = onClick).padding(5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(24.dp).clip(RoundedCornerShape(6.dp)).background(Color(c)).border(1.dp, pal.ink.copy(alpha = 0.2f), RoundedCornerShape(6.dp)))
@@ -231,20 +234,20 @@ private fun LayerSection(ed: Editor, tab: Tab) {
     tab.version
     val st = tab.state
     val act = ed.actions
-    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.hint("Camadas", side = Side.LEFT).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             SectionTitle("Camadas", Modifier.weight(1f))
-            IconBtn(Icons.Outlined.Add, "Nova camada (Ctrl+Shift+N)", size = 28.dp, iconSize = 18.dp) { act.addLayer() }
-            IconBtn(Icons.Outlined.ContentCopy, "Duplicar camada", size = 28.dp, iconSize = 16.dp) { act.duplicateLayer() }
-            IconBtn(Icons.Outlined.KeyboardArrowUp, "Subir camada", size = 28.dp, iconSize = 19.dp, enabled = st.active < st.layers.lastIndex) { act.moveLayer(1) }
-            IconBtn(Icons.Outlined.KeyboardArrowDown, "Descer camada", size = 28.dp, iconSize = 19.dp, enabled = st.active > 0) { act.moveLayer(-1) }
-            IconBtn(Icons.Outlined.VerticalAlignBottom, "Mesclar com a de baixo", size = 28.dp, iconSize = 17.dp, enabled = st.active > 0) { act.mergeDown() }
-            IconBtn(Icons.Outlined.DeleteOutline, "Excluir camada", size = 28.dp, iconSize = 18.dp, enabled = st.layers.size > 1) { act.deleteLayer() }
+            IconBtn(Icons.Outlined.Add, "Nova camada (Ctrl+Shift+N)", side = Side.LEFT, size = 28.dp, iconSize = 18.dp) { act.addLayer() }
+            IconBtn(Icons.Outlined.ContentCopy, "Duplicar camada", side = Side.LEFT, size = 28.dp, iconSize = 16.dp) { act.duplicateLayer() }
+            IconBtn(Icons.Outlined.KeyboardArrowUp, "Subir camada", side = Side.LEFT, size = 28.dp, iconSize = 19.dp, enabled = st.active < st.layers.lastIndex) { act.moveLayer(1) }
+            IconBtn(Icons.Outlined.KeyboardArrowDown, "Descer camada", side = Side.LEFT, size = 28.dp, iconSize = 19.dp, enabled = st.active > 0) { act.moveLayer(-1) }
+            IconBtn(Icons.Outlined.VerticalAlignBottom, "Mesclar com a de baixo", side = Side.LEFT, size = 28.dp, iconSize = 17.dp, enabled = st.active > 0) { act.mergeDown() }
+            IconBtn(Icons.Outlined.DeleteOutline, "Excluir camada", side = Side.LEFT, size = 28.dp, iconSize = 18.dp, enabled = st.layers.size > 1) { act.deleteLayer() }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Picker(LayerBlend.entries, st.layer.blend, Modifier.width(112.dp), { it.label }) { act.blend(it) }
+            Picker(LayerBlend.entries, st.layer.blend, Modifier.hint("Modo de mistura", side = Side.LEFT).width(112.dp), { it.label }, help = { it.help }) { act.blend(it) }
             var last by remember { mutableFloatStateOf(st.layer.opacity) }
-            Slide(st.layer.opacity, 0f..1f, Modifier.weight(1f), onDone = { act.layerOpacity(last, true) }) {
+            Slide(st.layer.opacity, 0f..1f, Modifier.weight(1f).hint("Opacidade da camada", side = Side.LEFT), onDone = { act.layerOpacity(last, true) }) {
                 last = it
                 act.layerOpacity(it, false)
             }
@@ -286,7 +289,7 @@ private fun LayerRow(ed: Editor, tab: Tab, l: Layer, i: Int, on: Boolean) {
                 )
             }
         }
-        IconBtn(if (l.visible) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff, if (l.visible) "Ocultar" else "Mostrar", size = 28.dp, iconSize = 17.dp, tint = pal.soft) {
+        IconBtn(if (l.visible) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff, if (l.visible) "Ocultar" else "Mostrar", side = Side.LEFT, size = 28.dp, iconSize = 17.dp, tint = pal.soft) {
             ed.actions.editLayer(i, if (l.visible) "Ocultar camada" else "Mostrar camada") { it.copy(visible = !it.visible) }
         }
     }
@@ -298,7 +301,7 @@ private fun LayerRow(ed: Editor, tab: Tab, l: Layer, i: Int, on: Boolean) {
 private fun HistorySection(ed: Editor, tab: Tab) {
     tab.version
     val steps = tab.doc.history
-    Column(Modifier.padding(14.dp)) {
+    Column(Modifier.hint("Histórico", side = Side.LEFT).padding(14.dp)) {
         SectionTitle("Histórico")
         Spacer(Modifier.height(6.dp))
         if (steps.isEmpty()) Text("As suas alterações aparecem aqui. Clique em uma para voltar até ela.", style = MaterialTheme.typography.bodySmall, color = pal.faint)
@@ -354,7 +357,7 @@ private fun AdjustView(ed: Editor, tab: Tab, panel: AdjustPanel) {
                     val small = remember(base) { base?.layer?.tiles?.let { sample(it) } }
                     for (row in Look.entries.chunked(2)) Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                         row.forEach { l ->
-                            Choice(look == l, Modifier.weight(1f), { look = l; label = l.label; act.look(l, k) }) {
+                            Choice(look == l, Modifier.weight(1f), l.label, l.help, { look = l; label = l.label; act.look(l, k) }) {
                                 small?.let { src ->
                                     val img = remember(src, l) { Filters.colorize(src, Depth.EIGHT, l.matrix).use { it.toComposeImageBitmap() } }
                                     Image(img, null, Modifier.fillMaxWidth().height(66.dp).clip(RoundedCornerShape(6.dp)), contentScale = ContentScale.Crop)
@@ -370,7 +373,7 @@ private fun AdjustView(ed: Editor, tab: Tab, panel: AdjustPanel) {
                     label = fx.label
                     var k by remember(fx) { mutableFloatStateOf(fx.default) }
                     LaunchedEffect(fx) { act.effect(fx, k) }
-                    LabeledSlide(fx.amountLabel, k, 0f..1f, "${(k * 100).roundToInt()}%") { k = it; act.effect(fx, it) }
+                    LabeledSlide(fx.amountLabel, k, 0f..1f, "${(k * 100).roundToInt()}%", help = fx.help) { k = it; act.effect(fx, it) }
                 }
             }
         }
@@ -399,7 +402,7 @@ private fun Histogram(tab: Tab) {
         data = sample(tab.state.layer.tiles).use { Filters.histogram(it) }
     }
     val p = pal
-    Canvas(Modifier.fillMaxWidth().height(74.dp).clip(RoundedCornerShape(8.dp)).background(p.card).border(1.dp, p.line, RoundedCornerShape(8.dp))) {
+    Canvas(Modifier.hint("Gráfico de tons", side = Side.LEFT).fillMaxWidth().height(74.dp).clip(RoundedCornerShape(8.dp)).background(p.card).border(1.dp, p.line, RoundedCornerShape(8.dp))) {
         val h = data ?: return@Canvas
         val top = h.maxOf { ch -> ch.sliceArray(1..254).max() }.coerceAtLeast(1)
         listOf(Color(0xFFC8412F), Color(0xFF5B8C4A), Color(0xFF2F78A8)).forEachIndexed { i, c ->

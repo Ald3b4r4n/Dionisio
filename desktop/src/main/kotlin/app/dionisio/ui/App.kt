@@ -117,7 +117,7 @@ fun Logo(size: Dp) = Image(if (size < 40.dp) smallLogo else logo, "Dionisio", Mo
 @Composable
 fun DionisioApp(ed: Editor, input: CanvasInput) {
     DionisioTheme(isDark(ed.theme)) {
-        CompositionLocalProvider(LocalTyping provides { ed.typing += it }) {
+        CompositionLocalProvider(LocalTyping provides { ed.typing += it }, LocalHints provides ed.hints, LocalExplain provides ed.explain) {
             Box(Modifier.fillMaxSize().background(pal.desk)) {
                 Column(Modifier.fillMaxSize()) {
                     val tab = ed.tab
@@ -152,6 +152,8 @@ fun DionisioApp(ed: Editor, input: CanvasInput) {
                 if (ed.dropping) DropHint()
                 Toast(ed, Modifier.align(Alignment.BottomCenter))
                 BusyOverlay(ed)
+                ed.hints.Watch()
+                ed.hints.shown?.let { HintCard(it) }
             }
         }
     }
@@ -169,7 +171,7 @@ private fun MenuTitle(text: String, openMenu: String?, setOpen: (String?) -> Uni
     val on = openMenu == text
     Box {
         Box(
-            Modifier.clip(RoundedCornerShape(7.dp)).background(if (on || hover) pal.ice else Color.Transparent).clickable(source, null) { setOpen(text) }.padding(horizontal = 10.dp, vertical = 5.dp),
+            (if (openMenu == null) Modifier.hint("Menu $text") else Modifier).clip(RoundedCornerShape(7.dp)).background(if (on || hover) pal.ice else Color.Transparent).clickable(source, null) { setOpen(text) }.padding(horizontal = 10.dp, vertical = 5.dp),
         ) { Text(text) }
         Popup(on, { setOpen(null) }, 290.dp) { content() }
     }
@@ -239,7 +241,7 @@ private fun MenuBar(ed: Editor) {
             MenuRow("Remover fundo", Icons.Outlined.AutoFixHigh, enabled = has, onClick = run(act::removeBackground))
             MenuRow("Reconhecer texto (OCR)…", Icons.Outlined.TextFields, enabled = has, onClick = run { act.commitAll(); ed.dialog = Dialog.Ocr })
             MenuLine()
-            Depth.entries.forEach { d -> MenuRow(d.label, checked = tab?.doc?.depth == d, enabled = has, onClick = run { act.convertDepth(d) }) }
+            Depth.entries.forEach { d -> MenuRow(d.label, checked = tab?.doc?.depth == d, enabled = has, help = d.help, onClick = run { act.convertDepth(d) }) }
         }
         MenuTitle("Camada", open, { open = it }) {
             MenuRow("Nova camada", Icons.Outlined.Add, "Ctrl+Shift+N", enabled = has, onClick = run(act::addLayer))
@@ -255,7 +257,7 @@ private fun MenuBar(ed: Editor) {
             MenuRow("Níveis automáticos", Icons.Outlined.AutoAwesome, enabled = has, onClick = run(act::autoLevels))
             MenuRow("Inverter cores", Icons.Outlined.InvertColors, "Ctrl+I", enabled = has, onClick = run(act::invertColors))
             MenuLine()
-            Effect.entries.forEach { e -> MenuRow("${e.label}…", enabled = has, onClick = run { act.openAdjust(AdjustPanel.Fx(e)) }) }
+            Effect.entries.forEach { e -> MenuRow("${e.label}…", enabled = has, help = e.help, onClick = run { act.openAdjust(AdjustPanel.Fx(e)) }) }
         }
         MenuTitle("Exibir", open, { open = it }) {
             MenuRow("Ampliar", Icons.Outlined.Add, "Ctrl++", enabled = has, onClick = run { tab!!.zoomStep(true) })
@@ -272,6 +274,7 @@ private fun MenuBar(ed: Editor) {
         }
         MenuTitle("Ajuda", open, { open = it }) {
             MenuRow("Atalhos do teclado", Icons.Outlined.Keyboard, "F1", onClick = run { ed.dialog = Dialog.Shortcuts })
+            MenuRow("Explicações ao passar o mouse", checked = ed.explain, onClick = run(ed::toggleExplain))
             MenuRow("Verificar atualização", onClick = run { act.cancelAdjust(); ed.about = true; ed.updater.check() })
             MenuRow("Sobre o Dionisio", Icons.Outlined.Info, onClick = run { act.cancelAdjust(); ed.about = true })
         }
@@ -308,7 +311,7 @@ private fun TabStrip(ed: Editor) {
                 val on = i == ed.current
                 val shape = RoundedCornerShape(topStart = 9.dp, topEnd = 9.dp)
                 Row(
-                    Modifier.padding(end = 3.dp).height(if (on) 33.dp else 31.dp).clip(shape).background(if (on) pal.panel else Color.Transparent)
+                    Modifier.hint(t.title, Guide["Imagem aberta"]).padding(end = 3.dp).height(if (on) 33.dp else 31.dp).clip(shape).background(if (on) pal.panel else Color.Transparent)
                         .clickable { ed.select(i) }.pointerInput(t) {
                             // Botão do meio fecha a aba.
                             awaitPointerEventScope {
@@ -340,29 +343,29 @@ private fun StatusBar(ed: Editor, tab: Tab, input: CanvasInput) {
     Row(Modifier.fillMaxWidth().height(32.dp).background(pal.panel).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         val st = MaterialTheme.typography.labelMedium
         val size = input.resizing ?: (tab.state.width to tab.state.height)
-        Text("${size.first} × ${size.second} px", style = st)
+        Text("${size.first} × ${size.second} px", Modifier.hint("Medidas da imagem", side = Side.ABOVE), style = st)
         VLine(14.dp)
-        Text(if (tab.doc.depth == Depth.SIXTEEN) "16 bits" else "8 bits", style = st, color = pal.soft)
+        Text(if (tab.doc.depth == Depth.SIXTEEN) "16 bits" else "8 bits", Modifier.hint("Profundidade de cor", side = Side.ABOVE), style = st, color = pal.soft)
         VLine(14.dp)
-        Text("${tab.doc.dpi.roundToInt()} dpi", style = st, color = pal.soft)
+        Text("${tab.doc.dpi.roundToInt()} dpi", Modifier.hint("Pontos por polegada", side = Side.ABOVE), style = st, color = pal.soft)
         val box = tab.selection?.bounds ?: tab.crop
         if (box != null) {
             VLine(14.dp)
-            Text("Seleção ${box.width.roundToInt()} × ${box.height.roundToInt()}", style = st, color = pal.soft)
+            Text("Seleção ${box.width.roundToInt()} × ${box.height.roundToInt()}", Modifier.hint("Área marcada", side = Side.ABOVE), style = st, color = pal.soft)
         }
         ed.cursor?.takeIf { it.x >= 0 && it.y >= 0 && it.x < tab.state.width && it.y < tab.state.height }?.let {
             VLine(14.dp)
-            Text("${floor(it.x).toInt()}, ${floor(it.y).toInt()}", style = st, color = pal.soft)
+            Text("${floor(it.x).toInt()}, ${floor(it.y).toInt()}", Modifier.hint("Posição do mouse", side = Side.ABOVE), style = st, color = pal.soft)
         }
         Spacer(Modifier.weight(1f))
         Text("${(tab.zoom * 100).let { if (it < 10) "%.1f".format(it) else it.roundToInt().toString() }}%", style = st)
         Spacer(Modifier.width(8.dp))
-        IconBtn(Icons.Outlined.Remove, "Reduzir (Ctrl+-)", size = 24.dp, iconSize = 15.dp) { tab.zoomStep(false) }
+        IconBtn(Icons.Outlined.Remove, "Reduzir (Ctrl+-)", side = Side.ABOVE, size = 24.dp, iconSize = 15.dp) { tab.zoomStep(false) }
         val lo = ln(Tab.MIN_ZOOM)
         val hi = ln(Tab.MAX_ZOOM)
-        Slide((ln(tab.zoom) - lo) / (hi - lo), 0f..1f, Modifier.width(130.dp)) { tab.zoomTo(2.718281828f.pow(lo + it * (hi - lo))) }
-        IconBtn(Icons.Outlined.Add, "Ampliar (Ctrl++)", size = 24.dp, iconSize = 15.dp) { tab.zoomStep(true) }
-        IconBtn(Icons.Outlined.AspectRatio, "Ajustar à janela (Ctrl+0)", size = 26.dp, iconSize = 16.dp) { tab.fit(Tab.MAX_ZOOM) }
+        Slide((ln(tab.zoom) - lo) / (hi - lo), 0f..1f, Modifier.hint("Zoom", side = Side.ABOVE).width(130.dp)) { tab.zoomTo(2.718281828f.pow(lo + it * (hi - lo))) }
+        IconBtn(Icons.Outlined.Add, "Ampliar (Ctrl++)", side = Side.ABOVE, size = 24.dp, iconSize = 15.dp) { tab.zoomStep(true) }
+        IconBtn(Icons.Outlined.AspectRatio, "Ajustar à janela (Ctrl+0)", side = Side.ABOVE, size = 26.dp, iconSize = 16.dp) { tab.fit(Tab.MAX_ZOOM) }
     }
 }
 
@@ -391,8 +394,8 @@ private fun StartScreen(ed: Editor, modifier: Modifier) {
                     Text("Pinte, corte e converta. Do JPEG XL ao Word.", style = MaterialTheme.typography.bodyLarge, color = Color(0xFFE4EEF3))
                     Spacer(Modifier.height(20.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        HeroButton("Abrir imagem", Icons.Outlined.FileOpen, true, ed::openDialog)
-                        HeroButton("Colar", Icons.Outlined.ContentPaste, false) { ed.actions.paste(asNew = true) }
+                        HeroButton("Abrir imagem", Icons.Outlined.FileOpen, true, onClick = ed::openDialog)
+                        HeroButton("Colar", Icons.Outlined.ContentPaste, false, Guide["Colar como imagem"]) { ed.actions.paste(asNew = true) }
                         HeroButton("Converter vários", Icons.Outlined.PhotoLibrary, false) { ed.dialog = Dialog.Batch }
                     }
                 }
@@ -405,7 +408,7 @@ private fun StartScreen(ed: Editor, modifier: Modifier) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     presets.forEach { p ->
                         Column(
-                            Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(pal.card).border(1.dp, pal.line, RoundedCornerShape(14.dp))
+                            Modifier.weight(1f).hint(p.label).clip(RoundedCornerShape(14.dp)).background(pal.card).border(1.dp, pal.line, RoundedCornerShape(14.dp))
                                 .clickable { ed.newDocument(p.w, p.h, Depth.EIGHT, 0xFFFFFFFF.toInt(), p.dpi) }.padding(12.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
@@ -433,10 +436,10 @@ private fun StartScreen(ed: Editor, modifier: Modifier) {
 }
 
 @Composable
-private fun HeroButton(text: String, icon: ImageVector, main: Boolean, onClick: () -> Unit) {
+private fun HeroButton(text: String, icon: ImageVector, main: Boolean, help: Help? = Guide[text], onClick: () -> Unit) {
     val fg = if (main) Color(0xFF1F4459) else Color(0xFFFFFDF8)
     Row(
-        Modifier.clip(RoundedCornerShape(10.dp)).background(if (main) Color(0xFFFFFDF8) else Color.White.copy(alpha = 0.14f)).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 9.dp),
+        Modifier.hint(text, help).clip(RoundedCornerShape(10.dp)).background(if (main) Color(0xFFFFFDF8) else Color.White.copy(alpha = 0.14f)).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icon, null, Modifier.size(18.dp), tint = fg)
@@ -448,7 +451,7 @@ private fun HeroButton(text: String, icon: ImageVector, main: Boolean, onClick: 
 @Composable
 private fun RecentRow(ed: Editor, f: File, modifier: Modifier) {
     Row(
-        modifier.clip(RoundedCornerShape(11.dp)).background(pal.card).border(1.dp, pal.line, RoundedCornerShape(11.dp)).clickable {
+        modifier.hint(f.name, Guide["Arquivo recente"]).clip(RoundedCornerShape(11.dp)).background(pal.card).border(1.dp, pal.line, RoundedCornerShape(11.dp)).clickable {
             if (f.isFile) ed.open(listOf(f)) else {
                 ed.forget(f.path)
                 ed.toast("${f.name} não está mais nessa pasta")

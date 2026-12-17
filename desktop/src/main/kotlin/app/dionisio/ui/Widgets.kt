@@ -1,7 +1,6 @@
 package app.dionisio.ui
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -39,6 +38,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -65,6 +65,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -81,29 +82,19 @@ import kotlin.math.roundToInt
 /** Contador de campos em edição; desliga os atalhos de uma tecla. */
 val LocalTyping = staticCompositionLocalOf<(Int) -> Unit> { {} }
 
-/** Dica ao passar o mouse, sem depender da árvore de acessibilidade. */
-@OptIn(ExperimentalFoundationApi::class)
+/** Nome, atalho e explicação ao passar o mouse. O atalho vem no fim do texto: "Salvar (Ctrl+S)". */
 @Composable
-fun Tip(text: String, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    androidx.compose.foundation.TooltipArea(
-        tooltip = {
-            Text(
-                text, style = MaterialTheme.typography.labelMedium, color = pal.card,
-                modifier = Modifier.widthIn(max = 260.dp).clip(RoundedCornerShape(6.dp)).background(pal.ink).padding(horizontal = 9.dp, vertical = 5.dp),
-            )
-        },
-        modifier = modifier, delayMillis = 500, content = content,
-    )
-}
+fun Tip(text: String, modifier: Modifier = Modifier, help: Help? = Guide[text], side: Side = Side.BELOW, content: @Composable () -> Unit) =
+    Box(modifier.hint(text, help, Guide.shortcut(text), side, always = true)) { content() }
 
 @Composable
 fun IconBtn(
     icon: ImageVector, tip: String, modifier: Modifier = Modifier, selected: Boolean = false, enabled: Boolean = true,
-    size: Dp = 34.dp, iconSize: Dp = 20.dp, tint: Color = Color.Unspecified, onClick: () -> Unit,
+    size: Dp = 34.dp, iconSize: Dp = 20.dp, tint: Color = Color.Unspecified, help: Help? = Guide[tip], side: Side = Side.BELOW, onClick: () -> Unit,
 ) {
     val source = remember { MutableInteractionSource() }
     val hover by source.collectIsHoveredAsState()
-    Tip(tip, modifier) {
+    Tip(tip, modifier, help, side) {
         Box(
             Modifier.size(size).clip(RoundedCornerShape(8.dp))
                 .background(if (selected) pal.accent else if (hover && enabled) pal.ice else Color.Transparent)
@@ -120,7 +111,7 @@ fun IconBtn(
 enum class Btn { PRIMARY, SOFT, GHOST, DANGER }
 
 @Composable
-fun AppButton(text: String, modifier: Modifier = Modifier, icon: ImageVector? = null, kind: Btn = Btn.SOFT, enabled: Boolean = true, onClick: () -> Unit) {
+fun AppButton(text: String, modifier: Modifier = Modifier, icon: ImageVector? = null, kind: Btn = Btn.SOFT, enabled: Boolean = true, help: Help? = Guide[text], onClick: () -> Unit) {
     val source = remember { MutableInteractionSource() }
     val hover by source.collectIsHoveredAsState()
     val bg = when (kind) {
@@ -130,7 +121,7 @@ fun AppButton(text: String, modifier: Modifier = Modifier, icon: ImageVector? = 
     }
     val fg = when (kind) { Btn.PRIMARY -> pal.onAccent; Btn.DANGER -> pal.danger; else -> pal.ink }
     Row(
-        modifier.heightIn(min = 34.dp).alpha(if (enabled) 1f else 0.4f).clip(RoundedCornerShape(9.dp)).background(bg)
+        modifier.hint(text, help).heightIn(min = 34.dp).alpha(if (enabled) 1f else 0.4f).clip(RoundedCornerShape(9.dp)).background(bg)
             .clickable(source, null, enabled, role = Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 7.dp),
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -173,8 +164,8 @@ fun Slide(value: Float, range: ClosedFloatingPointRange<Float>, modifier: Modifi
 }
 
 @Composable
-fun LabeledSlide(label: String, value: Float, range: ClosedFloatingPointRange<Float>, text: String, center: Float? = null, onDone: () -> Unit = {}, onChange: (Float) -> Unit) {
-    Column(Modifier.fillMaxWidth()) {
+fun LabeledSlide(label: String, value: Float, range: ClosedFloatingPointRange<Float>, text: String, center: Float? = null, onDone: () -> Unit = {}, help: Help? = Guide[label], onChange: (Float) -> Unit) {
+    Column(Modifier.fillMaxWidth().hint(label, help, side = Side.RIGHT)) {
         Row {
             Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = pal.soft)
             Text(text, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
@@ -248,8 +239,8 @@ fun NumberField(value: Float, range: ClosedFloatingPointRange<Float>, modifier: 
 }
 
 @Composable
-fun Toggle(label: String, checked: Boolean, modifier: Modifier = Modifier, about: String? = null, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
-    Row(modifier.alpha(if (enabled) 1f else 0.45f).clip(RoundedCornerShape(8.dp)).clickable(enabled = enabled, role = Role.Switch) { onChange(!checked) }.padding(vertical = 3.dp, horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+fun Toggle(label: String, checked: Boolean, modifier: Modifier = Modifier, about: String? = null, enabled: Boolean = true, help: Help? = Guide[label], onChange: (Boolean) -> Unit) {
+    Row(modifier.hint(label, help, side = if (about != null) Side.RIGHT else Side.BELOW).alpha(if (enabled) 1f else 0.45f).clip(RoundedCornerShape(8.dp)).clickable(enabled = enabled, role = Role.Switch) { onChange(!checked) }.padding(vertical = 3.dp, horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(if (about != null) Modifier.weight(1f) else Modifier) {
             Text(label)
             if (about != null) Text(about, style = MaterialTheme.typography.bodySmall, color = pal.soft)
@@ -266,12 +257,12 @@ fun Toggle(label: String, checked: Boolean, modifier: Modifier = Modifier, about
 
 /** Botões lado a lado com uma opção marcada. */
 @Composable
-fun <T> Segmented(options: List<Pair<T, String>>, selected: T, modifier: Modifier = Modifier, onSelect: (T) -> Unit) {
+fun <T> Segmented(options: List<Pair<T, String>>, selected: T, modifier: Modifier = Modifier, help: ((T) -> Help?)? = null, onSelect: (T) -> Unit) {
     Row(modifier.clip(RoundedCornerShape(9.dp)).background(pal.ice.copy(alpha = 0.6f)).padding(3.dp)) {
         options.forEach { (v, label) ->
             val on = v == selected
             Box(
-                Modifier.clip(RoundedCornerShape(7.dp)).background(if (on) pal.card else Color.Transparent)
+                Modifier.hint(label, if (help != null) help(v) else Guide[label]).clip(RoundedCornerShape(7.dp)).background(if (on) pal.card else Color.Transparent)
                     .clickable(role = Role.RadioButton) { onSelect(v) }.padding(horizontal = 11.dp, vertical = 4.dp),
                 contentAlignment = Alignment.Center,
             ) { Text(label, style = MaterialTheme.typography.labelMedium, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, color = if (on) pal.accent else pal.soft, maxLines = 1) }
@@ -279,11 +270,11 @@ fun <T> Segmented(options: List<Pair<T, String>>, selected: T, modifier: Modifie
     }
 }
 
-/** Lista suspensa. [row] desenha cada opção; [label] resume a escolhida. */
+/** Lista suspensa. [row] desenha cada opção, [label] resume a escolhida e [help] explica cada uma. */
 @Composable
 fun <T> Picker(
     options: List<T>, selected: T, modifier: Modifier = Modifier, label: (T) -> String, leading: (@Composable (T) -> Unit)? = null,
-    row: @Composable RowScope.(T) -> Unit = { Text(label(it), Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis) }, onSelect: (T) -> Unit,
+    row: @Composable RowScope.(T) -> Unit = { Text(label(it), Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis) }, help: ((T) -> Help?)? = null, onSelect: (T) -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
@@ -302,7 +293,7 @@ fun <T> Picker(
         Popup(open, { open = false }) {
             options.forEach { o ->
                 Row(
-                    Modifier.fillMaxWidth().clickable { open = false; onSelect(o) }.background(if (o == selected) pal.ice else Color.Transparent).padding(horizontal = 12.dp, vertical = 7.dp),
+                    (if (help != null) Modifier.hint(label(o), help(o), side = Side.RIGHT) else Modifier).fillMaxWidth().clickable { open = false; onSelect(o) }.background(if (o == selected) pal.ice else Color.Transparent).padding(horizontal = 12.dp, vertical = 7.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (leading != null) {
@@ -325,11 +316,11 @@ fun Popup(open: Boolean, onDismiss: () -> Unit, width: Dp = 220.dp, content: @Co
 }
 
 @Composable
-fun MenuRow(text: String, icon: ImageVector? = null, shortcut: String = "", checked: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
+fun MenuRow(text: String, icon: ImageVector? = null, shortcut: String = "", checked: Boolean = false, enabled: Boolean = true, help: Help? = Guide[text], onClick: () -> Unit) {
     val source = remember { MutableInteractionSource() }
     val hover by source.collectIsHoveredAsState()
     Row(
-        Modifier.fillMaxWidth().alpha(if (enabled) 1f else 0.38f).padding(horizontal = 6.dp).clip(RoundedCornerShape(6.dp)).background(if (hover && enabled) pal.ice else Color.Transparent)
+        Modifier.hint(text, help, shortcut, Side.RIGHT).fillMaxWidth().alpha(if (enabled) 1f else 0.38f).padding(horizontal = 6.dp).clip(RoundedCornerShape(6.dp)).background(if (hover && enabled) pal.ice else Color.Transparent)
             .clickable(source, null, enabled, onClick = onClick).padding(horizontal = 8.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -357,11 +348,11 @@ fun AppCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -
     Column(modifier.clip(RoundedCornerShape(14.dp)).background(pal.card).border(1.dp, pal.line, RoundedCornerShape(14.dp)), content = content)
 }
 
-/** Cartão de opção (formato, predefinição, tema). */
+/** Cartão de opção (formato, predefinição, tema). [title] e [help] aparecem ao passar o mouse. */
 @Composable
-fun Choice(selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+fun Choice(selected: Boolean, modifier: Modifier = Modifier, title: String, help: Help? = Guide[title], onClick: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     Column(
-        modifier.clip(RoundedCornerShape(10.dp)).background(if (selected) pal.ice else pal.card)
+        modifier.hint(title, help, side = Side.RIGHT).clip(RoundedCornerShape(10.dp)).background(if (selected) pal.ice else pal.card)
             .border(if (selected) 1.5.dp else 1.dp, if (selected) pal.accent else pal.line, RoundedCornerShape(10.dp))
             .clickable(role = Role.RadioButton, onClick = onClick).padding(horizontal = 12.dp, vertical = 9.dp),
         content = content,
@@ -381,23 +372,24 @@ fun Swatch(color: Color, size: Dp, modifier: Modifier = Modifier, selected: Bool
 /** Janela interna sobre a tela, com título, conteúdo rolável e botões. */
 @Composable
 fun Sheet(title: String, width: Dp = 460.dp, onClose: () -> Unit, scroll: Boolean = true, buttons: @Composable RowScope.() -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    val frame = remember { Frame() }
     Box(
-        Modifier.padding(20.dp).widthIn(max = width).clip(RoundedCornerShape(18.dp)).background(pal.panel).border(1.dp, pal.line, RoundedCornerShape(18.dp))
+        Modifier.padding(20.dp).widthIn(max = width).onGloballyPositioned { frame.at = it }.clip(RoundedCornerShape(18.dp)).background(pal.panel).border(1.dp, pal.line, RoundedCornerShape(18.dp))
             .pointerInput(Unit) { detectTapGestures { } },
     ) {
-        Column(Modifier.padding(22.dp)) {
+        CompositionLocalProvider(LocalFrame provides frame) { Column(Modifier.padding(22.dp)) {
             Text(title, style = MaterialTheme.typography.headlineSmall)
             Spacer(Modifier.height(14.dp))
             Column(Modifier.weight(1f, fill = false).then(if (scroll) Modifier.verticalScroll(rememberScrollState()) else Modifier), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
             Spacer(Modifier.height(18.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically, content = buttons)
-        }
+        } }
     }
 }
 
 @Composable
-fun LabeledRow(label: String, modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
-    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+fun LabeledRow(label: String, modifier: Modifier = Modifier, help: Help? = Guide[label], content: @Composable RowScope.() -> Unit) {
+    Row(modifier.hint(label, help, side = Side.RIGHT).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.width(112.dp), color = pal.soft)
         content()
     }

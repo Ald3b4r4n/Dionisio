@@ -88,7 +88,7 @@ fun AboutScreen(ed: Editor, modifier: Modifier = Modifier) {
     Box(modifier.fillMaxSize().background(pal.panel), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.widthIn(max = 780.dp).fillMaxWidth().clip(RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp)).background(heroBrush)) {
-                Box(Modifier.padding(12.dp).size(38.dp).clip(CircleShape).clickable { ed.about = false }, contentAlignment = Alignment.Center) {
+                Box(Modifier.padding(12.dp).hint("Voltar", shortcut = "Esc").size(38.dp).clip(CircleShape).clickable { ed.about = false }, contentAlignment = Alignment.Center) {
                     Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Voltar", tint = white)
                 }
                 Column(Modifier.fillMaxWidth().padding(top = 36.dp, bottom = 28.dp, start = 24.dp, end = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -135,7 +135,7 @@ fun AboutScreen(ed: Editor, modifier: Modifier = Modifier) {
                 AppCard(Modifier.fillMaxWidth()) {
                     Text("O Dionisio usa a licença MIT e se apoia nestes projetos:", Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 6.dp), color = pal.soft)
                     licenses.forEach { l ->
-                        Row(Modifier.fillMaxWidth().clickable { open(l.url) }.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.hint(l.name, Guide["Licença"]).fillMaxWidth().clickable { open(l.url) }.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text("${l.name} · ${l.license}", fontWeight = FontWeight.SemiBold)
                                 Text(l.use, style = MaterialTheme.typography.bodySmall, color = pal.soft)
@@ -184,7 +184,7 @@ private fun StackCard(icon: ImageVector, title: String, lead: String, tech: List
 @Composable
 private fun LinkRow(icon: ImageVector, title: String, subtitle: String, onClick: () -> Unit) {
     AppCard(Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.hint(title).fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, null, Modifier.size(21.dp), tint = pal.accent)
             Column(Modifier.weight(1f).padding(start = 15.dp)) {
                 Text(title, style = MaterialTheme.typography.titleSmall)
