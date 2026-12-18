@@ -357,10 +357,24 @@ class Actions(private val ed: Editor) {
 
     // ---- Histórico
 
+    /** O que o próximo desfazer faz; null = nada a desfazer. */
+    val undoLabel: String?
+        get() {
+            val t = tab ?: return null
+            return when {
+                adjust != null -> "Ajuste"
+                t.floating != null -> t.floatLabel
+                t.selectedLast -> "Seleção"
+                else -> t.doc.undoLabel
+            }
+        }
+
     fun undo() {
         val t = tab ?: return
         if (adjust != null) return cancelAdjust()
         if (cancelFloating()) return
+        // Marcar uma área não muda a imagem, mas para quem edita é um passo como os outros.
+        if (t.selectedLast) return setSelection(null, null)
         val step = t.doc.undoLabel?.removePrefix(STEP)?.toIntOrNull()
         if (t.doc.undo()) afterHistory(t)
         // A contagem volta junto com o número desfeito.
@@ -801,13 +815,17 @@ class Actions(private val ed: Editor) {
         // O ajuste entra por baixo dos desenhos, que mantêm a cor escolhida.
         activate(t, t.state.photo)
         if (!onPixels(t)) return
-        if (p == AdjustPanel.Looks && ed.lookGroup == null) ed.lookGroup = LookGroup.BASIC
-        start(t, p, null)
+        // Já há um ajuste desse tipo na foto toda: muda esse, em vez de empilhar outro.
+        val old = if (t.selection != null || p is AdjustPanel.Fx) null else
+            t.state.layers.drop(t.state.active + 1).takeWhile { it.tune != null }.lastOrNull { it.visible && !it.tune!!.masked && (it.tune.look != null) == (p == AdjustPanel.Looks) }
+        start(t, p, old)
     }
 
     private fun start(t: Tab, p: AdjustPanel, l: Layer?) {
         adjustFrom = t.state
         tuned = l
+        if (p is AdjustPanel.Fx) ed.lookGroup = null
+        else if (p == AdjustPanel.Looks) ed.lookGroup = l?.tune?.look?.group ?: ed.lookGroup ?: LookGroup.BASIC
         t.transient = true
         adjust = p
     }
@@ -838,8 +856,23 @@ class Actions(private val ed: Editor) {
     }
 
     fun removeTune() {
-        val id = tuned?.id ?: return
+        val l = tuned ?: return
         cancelAdjust()
+        removeTune(l)
+    }
+
+    /** O filtro que está por cima na imagem, para o botão de tirar. */
+    val filter: Layer? get() = tab?.state?.layers?.lastOrNull { it.visible && it.tune?.look != null }
+
+    fun removeFilter() {
+        val l = filter ?: return
+        commitAll()
+        removeTune(l)
+        ed.toast("Filtro ${l.tune!!.label} retirado")
+    }
+
+    private fun removeTune(l: Layer) {
+        val id = l.id
         val i = tab?.state?.layers?.indexOfFirst { it.id == id } ?: return
         if (i < 0) return
         if (tab!!.state.layers.size < 2) return ed.toast("A imagem precisa de pelo menos uma camada")
@@ -852,6 +885,10 @@ class Actions(private val ed: Editor) {
         adjustJob?.cancel()
         val old = tuned
         val next = when {
+            // Sem ajuste nenhum, a camada dele também sai.
+            old != null && tune == null && from.layers.size > 1 -> from.layers.indexOfFirst { it.id == old.id }.let { i ->
+                from.copy(layers = from.layers.edited { it.removeAt(i) }, active = (if (from.active >= i) from.active - 1 else from.active).coerceAtLeast(0))
+            }
             old != null -> from.layers.indexOfFirst { it.id == old.id }.let { i ->
                 val n = (tune ?: Tune()).copy(masked = old.tune!!.masked)
                 from.withLayer(old.copy(tune = n, name = if (old.name == old.tune.label) n.label else old.name), i)
@@ -914,9 +951,9 @@ class Actions(private val ed: Editor) {
         t.changed()
         // A prévia anterior nunca mais será usada: libera já a memória nativa.
         if (old != null && old !== next && old !== from) {
-            val keep = from.layer.tiles
+            val keep = (from.layers + next.layers).map { it.tiles }
             val tiles = old.layer.tiles
-            for (i in 0 until tiles.count) tiles.tile(i)?.takeIf { it !== keep.tile(i) }?.close()
+            for (i in 0 until tiles.count) tiles.tile(i)?.takeIf { x -> keep.none { i < it.count && it.tile(i) === x } }?.close()
         }
     }
 
@@ -928,7 +965,8 @@ class Actions(private val ed: Editor) {
             job?.join()
             if (adjustFrom !== from) return@launch
             if (from.layer.text != null && t.state !== from && t.state.layer.text == null) ed.toast("Este texto virou desenho. $UNDO_TIP para voltar a editar as letras")
-            t.doc.commit(if (tuned != null) "Mudar ajuste" else label, t.state, from)
+            val gone = tuned?.let { l -> t.state.layers.none { it.id == l.id } } == true
+            t.doc.commit(if (gone) "Retirar ajuste" else if (tuned != null) "Mudar ajuste" else label, t.state, from)
             endAdjust(t)
         }
     }
@@ -966,6 +1004,12 @@ class Actions(private val ed: Editor) {
     fun switchAdjust(p: AdjustPanel) {
         cancelAdjust()
         openAdjust(p)
+    }
+
+    /** Desiste do efeito e volta à lista deles, com a foto como estava. */
+    fun dropEffect() {
+        switchAdjust(AdjustPanel.Looks)
+        ed.lookGroup = null
     }
 
     fun colors(a: Adjust) {

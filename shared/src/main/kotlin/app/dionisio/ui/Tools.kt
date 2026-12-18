@@ -23,6 +23,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.FormatAlignLeft
 import androidx.compose.material.icons.automirrored.outlined.FormatAlignRight
 import androidx.compose.material.icons.automirrored.outlined.RotateLeft
@@ -273,8 +278,11 @@ fun OptionsBar(ed: Editor, input: CanvasInput, modifier: Modifier = Modifier) {
                     }
                 }
                 tab?.crop?.let { Text("${it.width.roundToInt()} × ${it.height.roundToInt()} px", color = pal.soft) }
-                AppButton("Cortar", icon = Icons.Outlined.Check, kind = Btn.PRIMARY) { act.crop() }
-                AppButton("Cancelar", kind = Btn.GHOST) { ed.backToPreviousTool() }
+                // No celular estes botões ficam sobre a imagem, sempre à vista.
+                if (!TOUCH) {
+                    AppButton("Cortar", icon = Icons.Outlined.Check, kind = Btn.PRIMARY) { act.crop() }
+                    AppButton("Cancelar", kind = Btn.GHOST) { ed.backToPreviousTool() }
+                }
             }
             Tool.STRAIGHTEN -> {
                 val ratios = listOf("Medida da folha" to null, "A4 em pé" to 210 / 297f, "A4 deitada" to 297 / 210f, "Carta em pé" to 216 / 279f, "Folha quadrada" to 1f)
@@ -286,8 +294,10 @@ fun OptionsBar(ed: Editor, input: CanvasInput, modifier: Modifier = Modifier) {
                     if (q != null) t.quad = q else ed.toast("Não achei a folha sozinho: leve os pontos até os cantos")
                     t.changed()
                 }
-                AppButton("Endireitar", icon = Icons.Outlined.Check, kind = Btn.PRIMARY) { act.straighten() }
-                AppButton("Cancelar", kind = Btn.GHOST) { ed.backToPreviousTool() }
+                if (!TOUCH) {
+                    AppButton("Endireitar", icon = Icons.Outlined.Check, kind = Btn.PRIMARY) { act.straighten() }
+                    AppButton("Cancelar", kind = Btn.GHOST) { ed.backToPreviousTool() }
+                }
             }
             Tool.STEP -> {
                 Mini("Próximo número") { NumberField(ed.stepNumber.toFloat(), 1f..999f, Modifier.width(72.dp)) { ed.stepNumber = it.roundToInt() } }
@@ -313,6 +323,7 @@ fun OptionsBar(ed: Editor, input: CanvasInput, modifier: Modifier = Modifier) {
             Tool.SELECT, Tool.LASSO -> {
                 Toggle("Seleção transparente", ed.transparentSelection) { ed.transparentSelection = it }
                 AppButton("Selecionar tudo") { act.selectAll() }
+                AppButton("Tirar seleção", icon = Icons.Outlined.Close, enabled = tab?.selection != null) { act.deselect() }
                 AppButton("Inverter", enabled = tab?.selection != null) { act.invertSelection() }
                 AppButton("Cortar na seleção", icon = Icons.Outlined.Crop, enabled = tab?.selection != null) { act.crop() }
             }
@@ -343,6 +354,7 @@ fun OptionsBar(ed: Editor, input: CanvasInput, modifier: Modifier = Modifier) {
         }
         if (ed.tool == Tool.WAND) {
             AppButton("Remover fundo de cor lisa", icon = Icons.Outlined.AutoFixHigh) { act.removeBackground() }
+            AppButton("Tirar seleção", icon = Icons.Outlined.Close, enabled = tab?.selection != null) { act.deselect() }
             AppButton("Cortar na seleção", enabled = tab?.selection != null) { act.crop() }
         }
         if (TOUCH) TouchModifiers(ed)
@@ -355,8 +367,10 @@ fun OptionsBar(ed: Editor, input: CanvasInput, modifier: Modifier = Modifier) {
                 IconBtn(Icons.Outlined.Flip, "Inverter na horizontal") { act.flip(true) }
                 IconBtn(Icons.Outlined.Flip, "Inverter na vertical", Modifier.rotate(90f)) { act.flip(false) }
             }
-            AppButton("Fixar", icon = Icons.Outlined.Check, kind = Btn.PRIMARY) { act.commitFloating() }
-            IconBtn(Icons.Outlined.Close, "Descartar (Esc)") { act.cancelFloating() }
+            if (!TOUCH) {
+                AppButton("Fixar", icon = Icons.Outlined.Check, kind = Btn.PRIMARY) { act.commitFloating() }
+                IconBtn(Icons.Outlined.Close, "Descartar (Esc)") { act.cancelFloating() }
+            }
         }
     }
 }
@@ -388,25 +402,51 @@ private fun TouchModifiers(ed: Editor) {
     }
 }
 
-/** Faixa de ferramentas do celular: rola para o lado, com as cores no começo. */
+/** Nome curto, que cabe embaixo do ícone. */
+val Tool.short: String
+    get() = when (this) {
+        Tool.SELECT -> "Selecionar"
+        Tool.LASSO -> "Laço"
+        Tool.WAND -> "Varinha"
+        Tool.STRAIGHTEN -> "Endireitar"
+        Tool.BRUSH -> "Pincel"
+        Tool.FILL -> "Balde"
+        Tool.PICKER -> "Pegar cor"
+        Tool.STEP -> "Números"
+        Tool.HAND -> "Mover"
+        else -> label
+    }
+
+/** Faixa de ferramentas do celular: rola para o lado, com as cores no começo e o nome de cada uma. */
 @Composable
 fun ToolStrip(ed: Editor, modifier: Modifier = Modifier) {
-    Row(
-        modifier.fillMaxWidth().background(pal.panel).horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Tip("Cor 1 e Cor 2", side = Side.ABOVE) {
-            Box(Modifier.size(46.dp)) {
-                Box(Modifier.align(Alignment.BottomEnd)) { ColorChip(Color(ed.color2), 28.dp) { ed.editingSecond = true; ed.sidePanel = true } }
-                ColorChip(Color(ed.color1), 28.dp) { ed.editingSecond = false; ed.sidePanel = true }
+    val at = rememberScrollState()
+    val cell = 62.dp
+    val step = with(LocalDensity.current) { cell.toPx() }
+    // A ferramenta escolhida em outro lugar também aparece marcada na faixa.
+    LaunchedEffect(ed.tool) { at.animateScrollTo(((groups.flatten().indexOf(ed.tool) + 1.5f) * step - at.viewportSize / 2).roundToInt().coerceAtLeast(0)) }
+    Box(modifier.fillMaxWidth().background(pal.panel)) {
+        Row(Modifier.horizontalScroll(at).padding(horizontal = 8.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+            Tip("Cor 1 e Cor 2", Modifier.padding(end = 6.dp), side = Side.ABOVE) {
+                Box(Modifier.size(46.dp)) {
+                    Box(Modifier.align(Alignment.BottomEnd)) { ColorChip(Color(ed.color2), 28.dp) { ed.editingSecond = true; ed.layersFirst = false; ed.sidePanel = true } }
+                    ColorChip(Color(ed.color1), 28.dp) { ed.editingSecond = false; ed.layersFirst = false; ed.sidePanel = true }
+                }
+            }
+            groups.forEachIndexed { i, g ->
+                if (i > 0) Box(Modifier.padding(horizontal = 3.dp).width(1.dp).height(30.dp).background(pal.line))
+                g.forEach { t -> LabelBtn(t.icon, t.short, Modifier.width(cell), ed.tool == t, help = t.help) { ed.chooseTool(t) } }
             }
         }
-        IconBtn(Icons.Outlined.FilterVintage, "Filtros", selected = ed.actions.adjust.let { it != null && it != AdjustPanel.Color }, size = 44.dp, iconSize = 22.dp, side = Side.ABOVE) {
-            if (ed.actions.adjust == null) ed.actions.openAdjust(AdjustPanel.Looks)
+        // Sinal de que há mais ferramentas para o lado.
+        if (at.canScrollBackward) Box(Modifier.align(Alignment.CenterStart).width(30.dp).height(52.dp).background(Brush.horizontalGradient(listOf(pal.panel, pal.panel.copy(alpha = 0f)))), contentAlignment = Alignment.CenterStart) {
+            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, null, Modifier.size(20.dp), tint = pal.accent)
         }
-        groups.forEach { g ->
-            Box(Modifier.padding(horizontal = 6.dp).width(1.dp).height(26.dp).background(pal.line))
-            g.forEach { t -> IconBtn(t.icon, t.label, selected = ed.tool == t, size = 44.dp, iconSize = 22.dp, help = t.help, side = Side.ABOVE) { ed.chooseTool(t) } }
+        if (at.canScrollForward) Box(Modifier.align(Alignment.CenterEnd).width(30.dp).height(52.dp).background(Brush.horizontalGradient(listOf(pal.panel.copy(alpha = 0f), pal.panel))), contentAlignment = Alignment.CenterEnd) {
+            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, Modifier.size(20.dp), tint = pal.accent)
         }
     }
 }
+
+/** Ferramentas em grupos com título, para a lista completa. */
+val toolSections: List<Pair<String, List<Tool>>> = listOf("Marcar e cortar", "Pintar", "Escrever e corrigir", "Ver").zip(groups)

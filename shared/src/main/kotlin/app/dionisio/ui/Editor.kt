@@ -191,6 +191,9 @@ class Editor(val settings: Settings, val scope: CoroutineScope) {
     var lookGroup by mutableStateOf<LookGroup?>(LookGroup.BASIC)
     var sidePanel by mutableStateOf(settings.flag("painel", !TOUCH))
     var cursor by mutableStateOf<Point?>(null)
+
+    /** O painel abre pelas camadas (botão Camadas do celular) em vez das cores. */
+    var layersFirst by mutableStateOf(false)
     val recents = mutableStateListOf<String>().apply { addAll(settings.list("recentes")) }
 
     /** Campos de texto com foco: atalhos de uma tecla ficam desligados. */

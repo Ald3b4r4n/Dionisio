@@ -7,6 +7,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.text.input.TextFieldValue
 import app.dionisio.codec.ImageFormat
+import app.dionisio.engine.Adjust
 import app.dionisio.engine.Depth
 import app.dionisio.engine.Effect
 import app.dionisio.engine.FileRef
@@ -104,6 +105,12 @@ class GuideTest {
         s.settle()
         s.ui { ed.actions.openTune(tune) }
         s.settle()
+        s.ui { ed.actions.cancelAdjust(); ed.actions.openAdjust(AdjustPanel.Color); ed.actions.colors(Adjust(brightness = 20f)) }
+        s.idle()
+        s.ui { ed.actions.applyAdjust("x") }
+        s.idle()
+        s.ui { ed.actions.openAdjust(AdjustPanel.Color) }
+        s.settle()
         s.ui { ed.actions.cancelAdjust(); ed.chooseTool(Tool.STEP) }
         s.click(100, 100)
         s.settle()
@@ -128,7 +135,7 @@ class GuideTest {
         val sample = listOf(
             "Sair", "Limpar a camada", "Remover fundo", "Remover fundo de cor lisa", "Achatar imagem", "Nitidez…", "Tela cheia", "Sobre o Dionisio", "Criar", "JPEG XL", "Método", "Posição", "Ângulo exato", "Página web", "Cópias",
             "Adicionar…", "Memória", "Programa padrão para imagens", "Criar Word…", "Páginas", "Entendi", "Não salvar", "Recuperar", "LinkedIn", "Temperatura", "Sépia", "Só esta", "Fixar", "Capturar a tela…", "Apagar objeto", "Endireitar documento…", "Capturar", "Uma página que rola",
-            "Pincel de desfazer", "Voltar ao começo", "Mudar o texto", "Mudar o ajuste", "Retirar este ajuste", "Próximo número", "Achar a folha", "Limitar o tamanho do arquivo",
+            "Pincel de desfazer", "Voltar ao começo", "Mudar o texto", "Mudar o ajuste", "Retirar este ajuste", "Tirar filtro", "Tirar efeito", "Tirar seleção", "Sem filtro", "Próximo número", "Achar a folha", "Limitar o tamanho do arquivo",
         )
         assertEquals(emptyList(), sample + Look.entries.map { it.label } + LookGroup.entries.map { it.label } + Effect.entries.map { it.label } - seen)
     }

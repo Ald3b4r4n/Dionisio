@@ -77,6 +77,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 
 /** Contador de campos em edição; desliga os atalhos de uma tecla. */
@@ -105,6 +106,20 @@ fun IconBtn(
             val c = if (selected) pal.onAccent else if (tint != Color.Unspecified) tint else pal.ink
             Icon(icon, null, Modifier.size(iconSize).alpha(if (enabled) 1f else 0.32f), tint = c)
         }
+    }
+}
+
+/** Ícone com o nome embaixo, para o celular: ninguém precisa adivinhar o desenho. */
+@Composable
+fun LabelBtn(icon: ImageVector, label: String, modifier: Modifier = Modifier, selected: Boolean = false, enabled: Boolean = true, help: Help? = Guide[label], onClick: () -> Unit) {
+    Column(
+        modifier.hint(label, help, side = Side.ABOVE, always = true).alpha(if (enabled) 1f else 0.35f).clip(RoundedCornerShape(10.dp)).background(if (selected) pal.accent else Color.Transparent)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(vertical = 5.dp, horizontal = 1.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        val c = if (selected) pal.onAccent else pal.ink
+        Icon(icon, null, Modifier.size(22.dp), tint = c)
+        Text(label, Modifier.padding(top = 2.dp), style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp, letterSpacing = 0.sp), color = c, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -321,7 +336,7 @@ fun MenuRow(text: String, icon: ImageVector? = null, shortcut: String = "", chec
     val hover by source.collectIsHoveredAsState()
     Row(
         Modifier.hint(text, help, shortcut, Side.RIGHT).fillMaxWidth().alpha(if (enabled) 1f else 0.38f).padding(horizontal = 6.dp).clip(RoundedCornerShape(6.dp)).background(if (hover && enabled) pal.ice else Color.Transparent)
-            .clickable(source, null, enabled, onClick = onClick).padding(horizontal = 8.dp, vertical = 7.dp),
+            .clickable(source, null, enabled, onClick = onClick).padding(horizontal = 8.dp, vertical = if (TOUCH) 11.dp else 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.width(26.dp)) {

@@ -75,7 +75,7 @@ Na [página de releases](https://github.com/Ald3b4r4n/Dionisio/releases/latest):
 - **Camadas** com opacidade e 15 modos de mesclagem.
 - **Histórico visível:** clique em qualquer etapa para voltar a ela.
 - **Cor e luz** com histograma e prévia ao vivo: exposição, brilho, contraste, saturação, temperatura, tonalidade e matiz.
-- **58 filtros em 8 categorias** (básicos, retrato, filme antigo, cinema, preto e branco, paisagem, comida e criativos) e **14 efeitos** (desfoque, nitidez, brilho difuso, miniatura, quadrinhos, pontos de jornal…), todos com miniatura da sua própria foto e intensidade regulável.
+- **58 filtros em 8 categorias** (básicos, retrato, filme antigo, cinema, preto e branco, paisagem, comida e criativos) e **14 efeitos** (desfoque, nitidez, brilho difuso, miniatura, quadrinhos, pontos de jornal…), todos com miniatura da sua própria foto e intensidade regulável. O botão **Tirar filtro** fica sempre à vista, e abrir os filtros de novo muda o que já está aplicado.
 - **Varinha mágica, degradê, clonagem, desfoque e pixelização** com o pincel, para corrigir detalhes ou esconder dados.
 - **16 bits por canal:** degradês sem faixas, do arquivo aberto ao arquivo salvo.
 - **Objetos ajustáveis:** formas e colagens continuam soltas, com alças de tamanho e rotação, até você confirmar.
@@ -95,6 +95,8 @@ O mesmo editor, com as mesmas ferramentas, adaptado ao toque. Um dedo desenha; d
 
 <p align="center">
   <img src="docs/screenshots/android-inicio.png" width="200" alt="Tela inicial no celular, com os arquivos recentes e de onde vieram">
+  <img src="docs/screenshots/android-ferramentas.png" width="200" alt="Todas as ferramentas do celular juntas, com o nome de cada uma">
+  <img src="docs/screenshots/android-menu.png" width="200" alt="Menu do celular, com procura no alto e Preferências e Sobre sempre à vista">
   <img src="docs/screenshots/android-galeria.png" width="200" alt="Galeria do celular dentro do Dionisio, com álbuns e fotos por mês">
   <img src="docs/screenshots/android-filtros.png" width="200" alt="Filtros no celular, na categoria Cinema, com o estilo Azul e laranja">
   <img src="docs/screenshots/android-selecao.png" width="200" alt="Seleção livre em volta do barco, no celular">
@@ -103,6 +105,8 @@ O mesmo editor, com as mesmas ferramentas, adaptado ao toque. Um dedo desenha; d
   <img src="docs/screenshots/android-salvar.png" width="200" alt="Salvar como no celular, com JPEG XL, AVIF, HEIC e WebP">
 </p>
 
+- **Tudo com nome e à vista:** embaixo ficam as ferramentas e os botões **Ferramentas**, **Filtros**, **Cor e luz**, **Imagem** e **Camadas**. No **Menu**, escreva o que quer fazer e ele acha a função. O **Sobre** está na tela inicial e no pé do menu.
+- **Sempre dá para voltar atrás:** com uma área marcada, o botão **Tirar seleção** aparece sobre a foto. Com um filtro aplicado, aparece **Tirar filtro**.
 - **Fotografar documento** abre a câmera, e a foto entra pronta para endireitar e exportar em PDF ou Word.
 - **Compartilhar** manda a imagem para qualquer app; e qualquer app pode mandar fotos para o Dionisio.
 - **Galeria completa:** todas as fotos do aparelho, por álbum e por mês, com escolha de várias de uma vez. Na pergunta do Android, escolha **Permitir tudo**. Para arquivos do Google Drive ou de outra pasta, toque em **Procurar em arquivos**.
@@ -199,7 +203,7 @@ O código do editor (`shared`) é o mesmo nos dois sistemas. Cada um tem o seu m
 | `capture` | Captura de tela e junção de páginas que rolam |
 | `codec` | Leitura e gravação das imagens, projeto `.dionisio` e ponte com o Windows e recorte com IA |
 | `docs` | PDF, Word, ODT, PowerPoint, RTF, HTML e impressão |
-| `ui` | Interface em Compose Multiplatform; no Android, a tela de celular fica em `android/.../ui/Phone.kt` |
+| `ui` | Interface em Compose Multiplatform; no Android, a tela de celular fica em `Phone.kt`, `PhoneBars.kt` e `PhoneMenu.kt`, em `android/.../ui` |
 | `support` | Preferências, atualização e pastas |
 
 As capturas desta página são da interface real, geradas por `.\gradlew.bat :desktop:screenshots`. A foto da lagoa foi criada por IA para servir de exemplo.

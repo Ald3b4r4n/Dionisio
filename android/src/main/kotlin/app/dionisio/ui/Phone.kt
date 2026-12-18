@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -31,46 +30,19 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Article
 import androidx.compose.material.icons.automirrored.outlined.Redo
-import androidx.compose.material.icons.automirrored.outlined.RotateLeft
-import androidx.compose.material.icons.automirrored.outlined.RotateRight
 import androidx.compose.material.icons.automirrored.outlined.Undo
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.AddPhotoAlternate
 import androidx.compose.material.icons.outlined.AspectRatio
-import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.AutoFixHigh
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.ContentCut
 import androidx.compose.material.icons.outlined.ContentPaste
-import androidx.compose.material.icons.outlined.Crop
-import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.DocumentScanner
 import androidx.compose.material.icons.outlined.FileOpen
-import androidx.compose.material.icons.outlined.FilterVintage
-import androidx.compose.material.icons.outlined.Flip
-import androidx.compose.material.icons.outlined.Healing
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.InvertColors
-import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.NoteAdd
-import androidx.compose.material.icons.outlined.Palette
-import androidx.compose.material.icons.outlined.PersonOutline
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.PhotoLibrary
-import androidx.compose.material.icons.outlined.PhotoSizeSelectLarge
-import androidx.compose.material.icons.outlined.Print
 import androidx.compose.material.icons.outlined.Save
-import androidx.compose.material.icons.outlined.SaveAs
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material.icons.outlined.TextFields
-import androidx.compose.material.icons.outlined.Transform
-import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.material.icons.outlined.Wallpaper
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -104,7 +76,6 @@ import app.dionisio.codec.Photos
 import app.dionisio.codec.SaveOptions
 import app.dionisio.codec.Vault
 import app.dionisio.engine.Depth
-import app.dionisio.engine.Effect
 import app.dionisio.engine.readArgb
 import app.dionisio.support.Updater
 import java.io.File
@@ -119,17 +90,22 @@ import kotlinx.coroutines.delay
 fun PhoneApp(ed: Editor, input: CanvasInput) {
     var menu by remember { mutableStateOf(false) }
     var tabs by remember { mutableStateOf(false) }
+    var sheet by remember { mutableStateOf<PhoneSheet?>(null) }
     BackHandler {
         when {
             ed.hints.held -> ed.hints.dismiss()
             ed.busy != null -> ed.cancelBusy()
             menu -> menu = false
             tabs -> tabs = false
+            sheet != null -> sheet = null
             ed.dialog != null -> ed.dialog = null
             ed.about -> ed.about = false
             ed.actions.adjust != null -> ed.actions.cancelAdjust()
             ed.tab?.floating != null -> ed.actions.cancelFloating()
+            ed.tab?.text != null -> ed.actions.commitText()
+            ed.tab?.crop != null || ed.tab?.quad != null -> ed.backToPreviousTool()
             ed.sidePanel -> ed.sidePanel = false
+            ed.tab?.selection != null -> ed.actions.deselect()
             else -> ed.requestExit()
         }
     }
@@ -156,24 +132,45 @@ fun PhoneApp(ed: Editor, input: CanvasInput) {
                         ed.about -> AboutScreen(ed, Modifier.weight(1f))
                         tab == null -> StartScreen(ed, Modifier.weight(1f))
                         else -> {
-                            OptionsBar(ed, input)
-                            Line()
+                            val adjusting = ed.actions.adjust != null
+                            if (!adjusting) {
+                                OptionsBar(ed, input)
+                                Line()
+                            }
                             BoxWithConstraints(Modifier.weight(1f)) {
-                                val panelMax = maxHeight * 0.55f
-                                Column(Modifier.fillMaxSize()) {
-                                    key(tab) { CanvasArea(ed, tab, input, Modifier.weight(1f).fillMaxWidth()) }
-                                    if (ed.sidePanel || ed.actions.adjust != null) {
-                                        Line()
-                                        key(tab) { SidePanel(ed, tab, Modifier.heightIn(max = panelMax)) }
+                                val photo = @Composable { m: Modifier ->
+                                    Box(m) {
+                                        key(tab) { CanvasArea(ed, tab, input, Modifier.fillMaxSize()) }
+                                        ZoomChip(tab, Modifier.align(Alignment.TopEnd).padding(8.dp))
+                                        if (!adjusting && !input.active) CanvasActions(ed, tab, Modifier.align(Alignment.BottomCenter).padding(10.dp))
                                     }
                                 }
-                                ZoomChip(tab, Modifier.align(Alignment.TopEnd).padding(8.dp))
+                                val panel = ed.sidePanel || adjusting
+                                // Com o celular deitado, o painel vai para o lado e a foto fica com a altura toda.
+                                if (maxWidth > maxHeight * 1.3f) Row(Modifier.fillMaxSize()) {
+                                    val w = (this@BoxWithConstraints.maxWidth * 0.5f).coerceAtMost(420.dp)
+                                    photo(Modifier.weight(1f).fillMaxHeight())
+                                    if (panel) key(tab) { SidePanel(ed, tab, Modifier.width(w).fillMaxHeight()) }
+                                } else {
+                                    val panelMax = maxHeight * (if (adjusting) 0.64f else 0.55f)
+                                    Column(Modifier.fillMaxSize()) {
+                                        photo(Modifier.weight(1f).fillMaxWidth())
+                                        if (panel) {
+                                            Line()
+                                            key(tab) { SidePanel(ed, tab, Modifier.heightIn(max = panelMax)) }
+                                        }
+                                    }
+                                }
                             }
-                            Line()
-                            ToolStrip(ed)
+                            // Ajustando, a tela fica para a foto e as opções do ajuste.
+                            if (!adjusting) {
+                                Line()
+                                BottomBars(ed) { sheet = it }
+                            }
                         }
                     }
                 }
+                sheet?.let { PhoneSheetView(ed, it) { sheet = null } }
                 if (menu) MainMenu(ed) { menu = false }
                 if (tabs) TabList(ed) { tabs = false }
                 Box(Modifier.fillMaxSize().imePadding()) { Dialogs(ed) }
@@ -188,20 +185,31 @@ fun PhoneApp(ed: Editor, input: CanvasInput) {
 }
 
 @Composable
-private fun Line() = Box(Modifier.fillMaxWidth().height(1.dp).background(pal.line))
+internal fun Line() = Box(Modifier.fillMaxWidth().height(1.dp).background(pal.line))
 
 @Composable
 private fun TopBar(ed: Editor, openMenu: () -> Unit, openTabs: () -> Unit) {
     val act = ed.actions
     val tab = ed.tab
     tab?.version
-    val has = tab != null && act.adjust == null
-    Row(Modifier.fillMaxWidth().height(56.dp).background(pal.chrome).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconBtn(Icons.Outlined.Menu, "Menu", size = 48.dp, iconSize = 24.dp, side = Side.BELOW, onClick = openMenu)
+    val adjust = act.adjust
+    Row(Modifier.fillMaxWidth().height(58.dp).background(pal.chrome).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        val cell = Modifier.width(56.dp)
+        if (adjust != null && !ed.about) {
+            val title = when (adjust) { AdjustPanel.Color -> "Cor e luz"; AdjustPanel.Looks -> "Filtros"; is AdjustPanel.Fx -> "Efeitos" }
+            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                Text("A foto só muda de vez quando você tocar em Aplicar", style = MaterialTheme.typography.labelSmall, color = pal.soft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            return@Row
+        }
+        LabelBtn(Icons.Outlined.Menu, "Menu", cell, onClick = openMenu)
         if (tab == null || ed.about) {
+            Spacer(Modifier.width(6.dp))
             Logo(28.dp)
             Spacer(Modifier.width(10.dp))
             Text("Dionisio", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            if (!ed.about) LabelBtn(Icons.Outlined.Info, "Sobre", cell, help = Guide["Sobre o Dionisio"]) { ed.about = true }
         } else {
             Row(
                 Modifier.weight(1f).hint(tab.title, Guide["Imagens abertas"]).clip(RoundedCornerShape(10.dp)).clickable(onClick = openTabs).padding(horizontal = 8.dp, vertical = 6.dp),
@@ -213,10 +221,9 @@ private fun TopBar(ed: Editor, openMenu: () -> Unit, openTabs: () -> Unit) {
                     Text("${tab.state.width} × ${tab.state.height}" + if (ed.tabs.size > 1) " · ${ed.current + 1} de ${ed.tabs.size}" else "", style = MaterialTheme.typography.labelSmall, color = pal.soft, maxLines = 1)
                 }
             }
-            IconBtn(Icons.AutoMirrored.Outlined.Undo, "Desfazer", enabled = has && tab.doc.canUndo, size = 44.dp, iconSize = 22.dp) { act.undo() }
-            IconBtn(Icons.AutoMirrored.Outlined.Redo, "Refazer", enabled = has && tab.doc.canRedo, size = 44.dp, iconSize = 22.dp) { act.redo() }
-            IconBtn(Icons.Outlined.Palette, "Cores, camadas e histórico", selected = ed.sidePanel, size = 44.dp, iconSize = 22.dp) { ed.sidePanel = !ed.sidePanel }
-            IconBtn(Icons.Outlined.Save, "Salvar", enabled = has, size = 44.dp, iconSize = 22.dp) { ed.save() }
+            LabelBtn(Icons.AutoMirrored.Outlined.Undo, "Desfazer", cell, enabled = act.undoLabel != null) { act.undo() }
+            LabelBtn(Icons.AutoMirrored.Outlined.Redo, "Refazer", cell, enabled = tab.doc.canRedo && tab.floating == null) { act.redo() }
+            LabelBtn(Icons.Outlined.Save, "Salvar", cell) { ed.save() }
         }
     }
 }
@@ -226,112 +233,6 @@ private fun ZoomChip(tab: Tab, modifier: Modifier) {
     Row(modifier.clip(RoundedCornerShape(12.dp)).background(pal.panel.copy(alpha = 0.92f)).border(1.dp, pal.line, RoundedCornerShape(12.dp)), verticalAlignment = Alignment.CenterVertically) {
         Text("${(tab.zoom * 100).let { if (it < 10) "%.1f".format(it) else it.roundToInt().toString() }}%", Modifier.hint("Zoom").padding(start = 10.dp), style = MaterialTheme.typography.labelMedium)
         IconBtn(Icons.Outlined.AspectRatio, "Ajustar à tela", size = 40.dp, iconSize = 18.dp) { tab.fit(Tab.MAX_ZOOM) }
-    }
-}
-
-// ---- Menu
-
-@Composable
-private fun MainMenu(ed: Editor, close: () -> Unit) {
-    val act = ed.actions
-    val tab = ed.tab
-    tab?.version
-    val has = tab != null && act.adjust == null
-    fun run(f: () -> Unit): () -> Unit = { close(); f() }
-    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.32f)).blockInput(close)) {
-        Column(
-            Modifier.fillMaxHeight().widthIn(max = 360.dp).fillMaxWidth(0.86f).background(pal.panel).blockInput().verticalScroll(rememberScrollState()).padding(vertical = 10.dp),
-        ) {
-            Row(Modifier.padding(horizontal = 18.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Logo(30.dp)
-                Spacer(Modifier.width(10.dp))
-                Text("Dionisio", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                IconBtn(Icons.Outlined.Close, "Fechar o menu", onClick = close)
-            }
-            Group("Arquivo") {
-                MenuRow("Novo…", Icons.Outlined.NoteAdd, onClick = run { ed.dialog = Dialog.New })
-                MenuRow("Abrir…", Icons.Outlined.FileOpen, onClick = run(ed::openDialog))
-                MenuRow("Fotografar documento", Icons.Outlined.PhotoCamera, onClick = run(act::scan))
-                MenuRow("Salvar", Icons.Outlined.Save, enabled = has, onClick = run { ed.save() })
-                MenuRow("Salvar como…", Icons.Outlined.SaveAs, enabled = has, onClick = run { act.commitAll(); ed.dialog = Dialog.Save(tab!!) })
-                MenuRow("Salvar cópia na galeria", Icons.Outlined.AddPhotoAlternate, enabled = has, onClick = run { saveCopy(ed, tab!!) })
-                MenuRow("Compartilhar", Icons.Outlined.Share, enabled = has, onClick = run { share(ed, tab!!) })
-                MenuRow("Exportar documento (PDF, Word…)", Icons.AutoMirrored.Outlined.Article, enabled = has, onClick = run { act.commitAll(); ed.dialog = Dialog.ExportDoc })
-                MenuRow("Imprimir…", Icons.Outlined.Print, enabled = has, onClick = run { act.commitAll(); ed.dialog = Dialog.Print })
-                MenuRow("Converter vários arquivos…", Icons.Outlined.PhotoLibrary, onClick = run { ed.dialog = Dialog.Batch })
-                MenuRow("Usar como papel de parede", Icons.Outlined.Wallpaper, enabled = has, onClick = run { act.wallpaper("fill") })
-                MenuRow("Propriedades da imagem…", Icons.Outlined.Info, enabled = has, onClick = run { act.commitAll(); ed.dialog = Dialog.Properties })
-                MenuRow("Fechar imagem", Icons.Outlined.Close, enabled = has, onClick = run { ed.close(tab!!) })
-            }
-            Group("Editar") {
-                MenuRow("Recortar", Icons.Outlined.ContentCut, enabled = has, onClick = run(act::cut))
-                MenuRow("Copiar", Icons.Outlined.ContentCopy, enabled = has, onClick = run { act.copy() })
-                MenuRow("Copiar todas as camadas", enabled = has, onClick = run { act.copy(merged = true) })
-                MenuRow("Colar", Icons.Outlined.ContentPaste, onClick = run { act.paste() })
-                MenuRow("Colar como nova imagem", onClick = run { act.paste(asNew = true) })
-                MenuRow("Inserir imagem de um arquivo…", Icons.Outlined.PhotoLibrary, enabled = has, onClick = run { ed.pickImages("Inserir imagem", multiple = false) { act.insert(it.first()) } })
-                MenuRow("Selecionar tudo", enabled = has, onClick = run(act::selectAll))
-                MenuRow("Inverter seleção", enabled = has && tab.selection != null, onClick = run(act::invertSelection))
-                MenuRow("Tirar seleção", enabled = has && tab.selection != null, onClick = run(act::deselect))
-                MenuRow("Apagar seleção", Icons.Outlined.DeleteOutline, enabled = has && (tab.selection != null || tab.floating != null), onClick = run(act::deleteSelection))
-                MenuRow("Limpar a camada", enabled = has, onClick = run(act::clearImage))
-            }
-            Group("Imagem") {
-                MenuRow("Redimensionar…", Icons.Outlined.PhotoSizeSelectLarge, enabled = has, onClick = run { act.commitAll(); ed.dialog = Dialog.Resize })
-                MenuRow("Tamanho da tela…", Icons.Outlined.AspectRatio, enabled = has, onClick = run { act.commitAll(); ed.dialog = Dialog.CanvasSize })
-                MenuRow("Cortar na seleção", Icons.Outlined.Crop, enabled = has && (tab.selection != null || tab.crop != null), onClick = run(act::crop))
-                MenuRow("Girar 90° à direita", Icons.AutoMirrored.Outlined.RotateRight, enabled = has, onClick = run { act.rotate(1) })
-                MenuRow("Girar 90° à esquerda", Icons.AutoMirrored.Outlined.RotateLeft, enabled = has, onClick = run { act.rotate(-1) })
-                MenuRow("Girar 180°", enabled = has, onClick = run { act.rotate(2) })
-                MenuRow("Inverter na horizontal", Icons.Outlined.Flip, enabled = has, onClick = run { act.flip(true) })
-                MenuRow("Inverter na vertical", enabled = has, onClick = run { act.flip(false) })
-                MenuRow("Girar e inclinar…", Icons.Outlined.Transform, enabled = has, onClick = run { act.commitAll(); ed.dialog = Dialog.Transform })
-                MenuRow("Apagar objeto", Icons.Outlined.Healing, enabled = has, onClick = run(act::removeObjectMenu))
-                MenuRow("Endireitar documento…", Icons.Outlined.DocumentScanner, enabled = has, onClick = run { ed.chooseTool(Tool.STRAIGHTEN) })
-                MenuRow("Remover fundo", Icons.Outlined.PersonOutline, enabled = has, onClick = run(act::cutOut))
-                MenuRow("Remover fundo de cor lisa", Icons.Outlined.AutoFixHigh, enabled = has, onClick = run(act::removeBackground))
-                MenuRow("Reconhecer texto (OCR)…", Icons.Outlined.TextFields, enabled = has, onClick = run { act.commitAll(); ed.dialog = Dialog.Ocr })
-                Depth.entries.forEach { d -> MenuRow(d.label, checked = tab?.doc?.depth == d, enabled = has, help = d.help, onClick = run { act.convertDepth(d) }) }
-            }
-            Group("Camada") {
-                MenuRow("Nova camada", Icons.Outlined.Add, enabled = has, onClick = run(act::addLayer))
-                MenuRow("Duplicar camada", Icons.Outlined.ContentCopy, enabled = has, onClick = run(act::duplicateLayer))
-                MenuRow("Excluir camada", Icons.Outlined.DeleteOutline, enabled = has && tab.state.layers.size > 1, onClick = run(act::deleteLayer))
-                MenuRow("Mesclar com a de baixo", enabled = has && tab.state.active > 0, onClick = run(act::mergeDown))
-                MenuRow("Achatar imagem", Icons.Outlined.Layers, enabled = has && tab.state.layers.size > 1, onClick = run(act::flatten))
-            }
-            Group("Ajustes") {
-                MenuRow("Cor e luz…", Icons.Outlined.Tune, enabled = has, onClick = run { act.openAdjust(AdjustPanel.Color) })
-                MenuRow("Filtros…", Icons.Outlined.FilterVintage, enabled = has, onClick = run { act.openAdjust(AdjustPanel.Looks) })
-                MenuRow("Níveis automáticos", Icons.Outlined.AutoAwesome, enabled = has, onClick = run(act::autoLevels))
-                MenuRow("Inverter cores", Icons.Outlined.InvertColors, enabled = has, onClick = run(act::invertColors))
-                Effect.entries.forEach { e -> MenuRow("${e.label}…", enabled = has, help = e.help, onClick = run { act.openAdjust(AdjustPanel.Fx(e)) }) }
-            }
-            Group("Exibir") {
-                MenuRow("Réguas", checked = ed.rulers, onClick = run(ed::toggleRulers))
-                MenuRow("Grade de pixels (a partir de 800%)", checked = ed.grid, onClick = run(ed::toggleGrid))
-                ThemeMode.entries.forEach { m -> MenuRow("Tema: ${m.label}", checked = ed.theme == m, onClick = run { ed.chooseTheme(m) }) }
-            }
-            Group("Ajuda") {
-                MenuRow("Explicações ao tocar e segurar", checked = ed.explain, onClick = run(ed::toggleExplain))
-                MenuRow("Preferências…", Icons.Outlined.Settings, onClick = run { ed.dialog = Dialog.Preferences })
-                MenuRow("Verificar atualização", onClick = run { act.cancelAdjust(); ed.about = true; ed.updater.check() })
-                MenuRow("Sobre o Dionisio", Icons.Outlined.Info, onClick = run { act.cancelAdjust(); ed.about = true })
-            }
-        }
-    }
-}
-
-@Composable
-private fun Group(title: String, content: @Composable ColumnScope.() -> Unit) {
-    var open by remember { mutableStateOf(title == "Arquivo") }
-    Column(Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().clickable { open = !open }.padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = pal.accent)
-            Text(if (open) "−" else "+", style = MaterialTheme.typography.titleMedium, color = pal.soft)
-        }
-        if (open) Column(Modifier.padding(horizontal = 8.dp), content = content)
-        Line()
     }
 }
 
@@ -362,10 +263,10 @@ private fun TabList(ed: Editor, close: () -> Unit) {
 }
 
 /** Foto nova no álbum Dionisio da galeria, sem mexer na original. */
-private fun saveCopy(ed: Editor, t: Tab) = export(ed, t, "Não foi possível salvar na galeria", { Photos.add(it) }) { ed.toast("Cópia salva na galeria, no álbum Dionisio") }
+internal fun saveCopy(ed: Editor, t: Tab) = export(ed, t, "Não foi possível salvar na galeria", { Photos.add(it) }) { ed.toast("Cópia salva na galeria, no álbum Dionisio") }
 
 /** Manda a imagem para outro aplicativo. */
-private fun share(ed: Editor, t: Tab) = export(ed, t, "Não foi possível compartilhar", {}) { f ->
+internal fun share(ed: Editor, t: Tab) = export(ed, t, "Não foi possível compartilhar", {}) { f ->
     val act = AppContext.activity ?: return@export
     val uri = FileProvider.getUriForFile(act, act.packageName + ".files", f)
     val i = Intent(Intent.ACTION_SEND).setType(Vault.mime(f.extension)).putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -443,8 +344,23 @@ private fun StartScreen(ed: Editor, modifier: Modifier) {
             if (ed.recents.isEmpty()) Text("As imagens que você abrir aparecem nesta lista. Também dá para compartilhar uma foto da galeria com o Dionisio.", color = pal.soft)
             ed.recents.take(8).forEach { path -> RecentRow(ed, File(path)) }
         }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            HomeCard("Preferências", Icons.Outlined.Settings, Modifier.weight(1f), Guide["Preferências"]) { ed.dialog = Dialog.Preferences }
+            HomeCard("Sobre", Icons.Outlined.Info, Modifier.weight(1f), Guide["Sobre o Dionisio"]) { ed.about = true }
+        }
         val update by ed.updater.state.collectAsState()
         (update as? Updater.State.Available)?.let { u -> AppButton("Versão ${u.release.version} disponível", kind = Btn.PRIMARY) { ed.about = true } }
+    }
+}
+
+@Composable
+private fun HomeCard(text: String, icon: ImageVector, modifier: Modifier, help: Help?, onClick: () -> Unit) {
+    Row(
+        modifier.hint(text, help).clip(RoundedCornerShape(14.dp)).background(pal.card).border(1.dp, pal.line, RoundedCornerShape(14.dp)).clickable(onClick = onClick).padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, Modifier.size(20.dp), tint = pal.accent)
+        Text(text, Modifier.padding(start = 10.dp), style = MaterialTheme.typography.labelLarge, maxLines = 1)
     }
 }
 
@@ -498,7 +414,7 @@ private fun Toast(ed: Editor, modifier: Modifier) {
             if (ed.message == text) ed.message = null
         }
     }
-    AnimatedVisibility(text != null, modifier.padding(bottom = 84.dp, start = 16.dp, end = 16.dp), fadeIn(), fadeOut()) {
+    AnimatedVisibility(text != null, modifier.padding(bottom = 128.dp, start = 16.dp, end = 16.dp), fadeIn(), fadeOut()) {
         Text(last, Modifier.widthIn(max = 560.dp).clip(RoundedCornerShape(12.dp)).background(pal.ink).clickable { ed.message = null }.padding(horizontal = 18.dp, vertical = 12.dp), color = pal.card)
     }
 }

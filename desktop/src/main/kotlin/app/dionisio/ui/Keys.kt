@@ -118,7 +118,11 @@ class Keys(private val ed: Editor, private val input: CanvasInput) {
         }
         if (e.key == Key.V && act.adjust == null) return true.also { act.paste(asNew = shift) }
         t ?: return false
-        if (act.adjust != null) return false
+        if (act.adjust != null) {
+            if (e.key != Key.Z || shift) return false
+            act.undo()
+            return true
+        }
         fun sheet(d: Dialog) {
             act.commitAll()
             ed.dialog = d

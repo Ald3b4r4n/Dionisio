@@ -29,6 +29,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Undo
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
@@ -51,6 +52,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -66,6 +68,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -83,7 +87,9 @@ import app.dionisio.engine.Tiles
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import org.jetbrains.skia.Image as SkImage
 
 @Composable
@@ -95,11 +101,17 @@ fun SidePanel(ed: Editor, tab: Tab, modifier: Modifier = Modifier) {
             AdjustView(ed, tab, adjust)
         } else {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                ColorSection(ed)
-                Divider()
+                if (!ed.layersFirst) {
+                    ColorSection(ed)
+                    Divider()
+                }
                 LayerSection(ed, tab)
                 Divider()
                 HistorySection(ed, tab)
+                if (ed.layersFirst) {
+                    Divider()
+                    ColorSection(ed)
+                }
             }
         }
     } }
@@ -349,19 +361,34 @@ private fun AdjustView(ed: Editor, tab: Tab, panel: AdjustPanel) {
     val compact = TOUCH && panel != AdjustPanel.Color
     val keep = @Composable {
         if (panel !is AdjustPanel.Fx && (panel == AdjustPanel.Color || ed.lookGroup != null)) {
-            if (act.tuned == null) Toggle("Guardar como ajuste à parte", act.asLayer, Modifier.fillMaxWidth()) { act.chooseAsLayer(it) }
+            if (panel == AdjustPanel.Looks && (TOUCH || act.tuned != null)) Unit
+            else if (act.tuned == null) Toggle("Guardar como ajuste à parte", act.asLayer, Modifier.fillMaxWidth()) { act.chooseAsLayer(it) }
             else AppButton("Retirar este ajuste", icon = Icons.Outlined.DeleteOutline) { act.removeTune() }
         }
     }
     // As faixas ficam no mesmo lugar ao trocar de efeito.
     val groupsAt = rememberScrollState()
     val effectsAt = rememberScrollState()
-    LaunchedEffect(panel) {
-        if (panel is AdjustPanel.Fx) ed.lookGroup = null else act.tuned?.tune?.look?.let { ed.lookGroup = it.group }
+    var look by remember(panel) { mutableStateOf(act.tuned?.tune?.look) }
+    var k by remember(panel) { mutableFloatStateOf(act.tuned?.tune?.strength ?: 1f) }
+    fun choose(l: Look?) {
+        look = l
+        label = l?.label ?: "Filtros"
+        act.look(l, k)
     }
     Column((if (TOUCH) Modifier.fillMaxWidth() else Modifier.fillMaxSize()).padding(if (compact) 12.dp else 16.dp)) {
-        if (!compact) Text(title, style = MaterialTheme.typography.headlineSmall)
-        Text(
+        if (!TOUCH) Text(title, style = MaterialTheme.typography.headlineSmall)
+        if (panel != AdjustPanel.Color) {
+            // Sempre à vista, fora da lista que rola: o que está escolhido e como tirar.
+            val fx = (panel as? AdjustPanel.Fx)?.effect
+            Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(fx?.label ?: look?.label ?: "Sem filtro", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (fx != null) AppButton("Tirar efeito", icon = Icons.Outlined.Close) { act.dropEffect() }
+                else AppButton("Tirar filtro", icon = Icons.Outlined.Close, enabled = look != null || act.tuned != null) { if (act.tuned != null) act.removeTune() else choose(null) }
+            }
+        }
+        // No celular a altura vai para as miniaturas e a foto; só o que foge do comum é dito.
+        if (!compact || tab.selection != null) Text(
             when {
                 panel == AdjustPanel.Looks && ed.lookGroup == null -> "Escolha um efeito para a foto"
                 act.tuned != null -> "Mudando um ajuste já guardado"
@@ -398,17 +425,17 @@ private fun AdjustView(ed: Editor, tab: Tab, panel: AdjustPanel) {
                     AppButton("Restaurar", kind = Btn.GHOST, enabled = !a.isIdentity) { set(Adjust()) }
                 }
                 AdjustPanel.Looks -> {
-                    var look by remember { mutableStateOf(act.tuned?.tune?.look) }
-                    var k by remember { mutableFloatStateOf(act.tuned?.tune?.strength ?: 1f) }
                     val small = thumb(act)
                     StyleGroups(ed, groupsAt)
                     val group = ed.lookGroup
                     if (group == null) {
                         EffectTiles(ed, small, null, effectsAt)
                     } else {
-                        StyleTiles(listOf<Look?>(null) + Look.entries.filter { it.group == group }, group) { l, m ->
-                            val img = remember(small, l) { small?.let { src -> if (l == null) src.toBitmap() else Filters.look(src, Depth.EIGHT, l).use { it.toBitmap() } } }
-                            StyleTile(m, look == l, l?.label ?: "Original", l?.help ?: Guide["Original"], img) { look = l; label = l?.label ?: "Filtros"; act.look(l, k) }
+                        val looks = listOf<Look?>(null) + Look.entries.filter { it.group == group }
+                        StyleTiles(looks, group, small, first = looks.indexOf(look)) { l, m ->
+                            val img = preview(small, l) { src -> if (l == null) src.toBitmap() else Filters.look(src, Depth.EIGHT, l).use { it.toBitmap() } }
+                            // Tocar de novo no filtro escolhido tira o filtro.
+                            StyleTile(m, look == l, l?.label ?: "Sem filtro", l?.help ?: Guide["Sem filtro"], img) { choose(l.takeIf { it != look }) }
                         }
                         LabeledSlide("Intensidade", k, 0f..1f, "${(k * 100).roundToInt()}%") { k = it; look?.let { l -> act.look(l, it) } }
                     }
@@ -450,7 +477,7 @@ private fun StyleGroups(ed: Editor, at: ScrollState, leave: () -> Unit = {}) {
             Text(
                 name,
                 Modifier.hint(name, g?.help ?: Guide["Efeitos"], side = Side.LEFT).clip(RoundedCornerShape(50)).background(if (on) pal.accent else pal.ice)
-                    .clickable { if (!on) { ed.lookGroup = g; if (g != null) leave() } }.padding(horizontal = 12.dp, vertical = if (TOUCH) 9.dp else 5.dp),
+                    .clickable { if (!on) { if (g != null) leave(); ed.lookGroup = g } }.padding(horizontal = 12.dp, vertical = if (TOUCH) 9.dp else 5.dp),
                 color = if (on) pal.onAccent else pal.ink, style = MaterialTheme.typography.labelMedium, maxLines = 1,
             )
         }
@@ -461,9 +488,17 @@ private fun StyleGroups(ed: Editor, at: ScrollState, leave: () -> Unit = {}) {
 
 /** Faixa que rola de lado no celular; duas colunas no Windows. [at] muda de valor quando a lista troca. */
 @Composable
-private fun <T> StyleTiles(items: List<T>, at: Any?, scroll: ScrollState? = null, tile: @Composable (T, Modifier) -> Unit) {
+private fun <T> StyleTiles(items: List<T>, at: Any?, small: SkImage?, scroll: ScrollState? = null, first: Int = 0, tile: @Composable (T, Modifier) -> Unit) {
     if (TOUCH) {
-        key(at) { Row(Modifier.horizontalScroll(scroll ?: rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) { items.forEach { tile(it, Modifier.width(88.dp)) } } }
+        // Grandes o bastante para julgar o filtro, com a foto inteira sempre que a proporção permite.
+        val screen = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
+        val tall = (screen * 0.2f).coerceIn(96.dp, 190.dp)
+        val shape = small?.let { it.width.toFloat() / it.height } ?: 1f
+        val w = (tall * shape).coerceIn(tall * 0.66f, 172.dp)
+        val h = (w / shape).coerceIn(minOf(tall, 104.dp), tall)
+        // Ao reabrir, a faixa já começa no estilo em uso.
+        val from = with(LocalDensity.current) { ((w + 18.dp) * (first - 0.5f)).roundToPx() }
+        key(at) { Row(Modifier.horizontalScroll(scroll ?: rememberScrollState(from.coerceAtLeast(0))), horizontalArrangement = Arrangement.spacedBy(8.dp)) { items.forEach { tile(it, Modifier.width(w + 10.dp).height(h + 30.dp)) } } }
     } else {
         items.chunked(2).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -480,19 +515,29 @@ private fun StyleTile(modifier: Modifier, selected: Boolean, label: String, help
         modifier.hint(label, help, side = Side.LEFT).clip(RoundedCornerShape(10.dp)).background(if (selected) pal.ice else pal.card)
             .border(if (selected) 2.dp else 1.dp, if (selected) pal.accent else pal.line, RoundedCornerShape(10.dp)).clickable(onClick = onClick).padding(5.dp),
     ) {
-        if (img != null) Image(img, null, Modifier.fillMaxWidth().height(if (TOUCH) 76.dp else 78.dp).clip(RoundedCornerShape(7.dp)), contentScale = ContentScale.Crop)
+        val area = (if (TOUCH) Modifier.weight(1f) else Modifier.height(108.dp)).fillMaxWidth().clip(RoundedCornerShape(7.dp))
+        if (img != null) Image(img, null, area, contentScale = ContentScale.Crop) else Box(area.background(pal.ice))
         Text(label, Modifier.padding(start = 2.dp, top = 4.dp, bottom = 1.dp), style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
 @Composable
-private fun EffectTiles(ed: Editor, small: SkImage?, current: Effect?, at: ScrollState) = StyleTiles(Effect.entries, "efeitos", at) { e, m ->
-    val img = remember(small, e) { small?.let { src -> Filters.apply(src, e, e.default, Depth.EIGHT).use { it.toBitmap() } } }
-    StyleTile(m, current == e, e.label, e.help, img) { if (current != e) ed.actions.switchAdjust(AdjustPanel.Fx(e)) }
+private fun EffectTiles(ed: Editor, small: SkImage?, current: Effect?, at: ScrollState) = StyleTiles(Effect.entries, "efeitos", small, at) { e, m ->
+    val img = preview(small, e) { src -> Filters.apply(src, e, e.default, Depth.EIGHT).use { it.toBitmap() } }
+    StyleTile(m, current == e, e.label, e.help, img) { if (current != e) ed.actions.switchAdjust(AdjustPanel.Fx(e)) else ed.actions.dropEffect() }
 }
 
+/** Miniatura com o estilo. No celular é calculada fora da tela principal, para a lista não travar. */
+@Composable
+private fun preview(small: SkImage?, key: Any?, make: (SkImage) -> ImageBitmap): ImageBitmap? {
+    if (!TOUCH) return remember(small, key) { small?.let(make) }
+    return produceState<ImageBitmap?>(null, small, key) { value = small?.let { withContext(oneByOne) { make(it) } } }.value
+}
+
+private val oneByOne = Dispatchers.Default.limitedParallelism(1)
+
 private fun sample(t: Tiles): SkImage {
-    val k = min(1f, 220f / max(t.width, t.height))
+    val k = min(1f, (if (TOUCH) 560f else 320f) / max(t.width, t.height))
     return Depth.EIGHT.surface(max(1, (t.width * k).roundToInt()), max(1, (t.height * k).roundToInt())).use { s ->
         s.canvas.scale(k, k)
         t.draw(s.canvas, null, LINEAR)

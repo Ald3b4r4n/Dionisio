@@ -1,5 +1,6 @@
 package app.dionisio
 
+import app.dionisio.engine.Effect
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.text.input.TextFieldValue
 import app.dionisio.capture.Stitch
@@ -261,6 +262,81 @@ class NewToolsTest {
         } finally {
             f.delete()
         }
+    }
+
+    private fun apply(l: Look?) {
+        s.ui { act.openAdjust(AdjustPanel.Looks); act.look(l, 1f) }
+        s.idle()
+        s.ui { act.applyAdjust("x") }
+        s.idle()
+    }
+
+    // ---- Voltar atrás: seleção e filtro
+
+    @Test
+    fun undoRemovesTheSelectionFirstOnlyWhenItIsTheLastStep() {
+        new(color = red)
+        tool(Tool.SELECT)
+        s.drag(100 to 50, 300 to 250)
+        assertEquals("Seleção", act.undoLabel)
+        s.ui { act.undo() }
+        assertNull(tab.selection)
+        assertNull(act.undoLabel)
+        // Depois de apagar a área, o desfazer traz a imagem de volta.
+        s.drag(100 to 50, 300 to 250)
+        s.ui { ed.color2 = white; act.deleteSelection() }
+        check(200, 150, white)
+        s.ui { act.undo() }
+        check(200, 150, red)
+    }
+
+    @Test
+    fun aFilterCanAlwaysBeRemoved() {
+        new(color = red)
+        val before = all()
+        apply(Look.GRAY)
+        check(50, 50, px(60, 60))
+        assertTrue(dist(px(50, 50), red) > 30)
+        // Abrir de novo muda o mesmo filtro, sem empilhar.
+        apply(Look.SEPIA)
+        assertEquals(2, tab.state.layers.size)
+        assertEquals(Look.SEPIA, act.filter!!.tune!!.look)
+        // "Sem filtro" e Aplicar tiram a camada.
+        apply(null)
+        assertEquals(1, tab.state.layers.size)
+        assertContentEquals(before, all())
+        assertEquals("Retirar ajuste", act.undoLabel)
+        s.ui { act.undo() }
+        assertEquals(Look.SEPIA, act.filter!!.tune!!.look)
+        // O botão sobre a imagem.
+        s.ui { act.removeFilter() }
+        assertNull(act.filter)
+        assertContentEquals(before, all())
+    }
+
+    @Test
+    fun removingAFilterWhoseLayerIsActiveKeepsThePhoto() {
+        new(color = red)
+        val before = all()
+        apply(Look.GRAY)
+        s.ui { act.selectLayer(1); act.openTune(1); act.look(null, 1f) }
+        s.idle()
+        s.ui { act.look(Look.SEPIA, 1f); act.look(null, 1f) }
+        s.idle()
+        s.ui { act.applyAdjust("x") }
+        s.idle()
+        assertEquals(1, tab.state.layers.size)
+        assertContentEquals(before, all())
+        // Na seleção, um filtro novo não mexe no que já existe.
+        apply(Look.GRAY)
+        tool(Tool.SELECT)
+        s.drag(100 to 50, 300 to 250)
+        apply(Look.SEPIA)
+        assertEquals(3, tab.state.layers.size)
+        s.ui { act.deselect(); act.openAdjust(AdjustPanel.Fx(Effect.entries.first())); act.dropEffect() }
+        assertNull(ed.lookGroup)
+        s.ui { act.cancelAdjust() }
+        assertEquals(3, tab.state.layers.size)
     }
 
     // ---- Pincel de desfazer

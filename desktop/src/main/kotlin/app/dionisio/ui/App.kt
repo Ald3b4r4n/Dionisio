@@ -204,7 +204,7 @@ private fun MenuBar(ed: Editor) {
             MenuRow("Sair", onClick = run { ed.requestExit() })
         }
         MenuTitle("Editar", open, { open = it }) {
-            MenuRow(tab?.doc?.undoLabel?.let { "Desfazer: $it" } ?: "Desfazer", Icons.AutoMirrored.Outlined.Undo, "Ctrl+Z", enabled = has && tab.doc.canUndo, onClick = run(act::undo))
+            MenuRow(act.undoLabel?.let { "Desfazer: $it" } ?: "Desfazer", Icons.AutoMirrored.Outlined.Undo, "Ctrl+Z", enabled = act.undoLabel != null, onClick = run(act::undo))
             MenuRow(tab?.doc?.redoLabel?.let { "Refazer: $it" } ?: "Refazer", Icons.AutoMirrored.Outlined.Redo, "Ctrl+Y", enabled = has && tab.doc.canRedo, onClick = run(act::redo))
             MenuLine()
             MenuRow("Recortar", Icons.Outlined.ContentCut, "Ctrl+X", enabled = has, onClick = run(act::cut))
@@ -282,7 +282,7 @@ private fun MenuBar(ed: Editor) {
             Spacer(Modifier.width(8.dp))
         }
         if (tab != null && !ed.about) {
-            IconBtn(Icons.AutoMirrored.Outlined.Undo, "Desfazer (Ctrl+Z)", enabled = has && tab.doc.canUndo) { act.undo() }
+            IconBtn(Icons.AutoMirrored.Outlined.Undo, "Desfazer (Ctrl+Z)", enabled = act.undoLabel != null) { act.undo() }
             IconBtn(Icons.AutoMirrored.Outlined.Redo, "Refazer (Ctrl+Y)", enabled = has && tab.doc.canRedo) { act.redo() }
             VLine()
             IconBtn(Icons.Outlined.Save, "Salvar (Ctrl+S)", enabled = has) { ed.save() }

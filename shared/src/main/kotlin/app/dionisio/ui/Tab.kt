@@ -11,6 +11,7 @@ import androidx.compose.ui.unit.IntSize
 import app.dionisio.engine.DocState
 import app.dionisio.engine.Document
 import app.dionisio.engine.Floating
+import app.dionisio.engine.Layer
 import java.io.File
 import kotlin.math.abs
 import kotlin.math.min
@@ -55,7 +56,18 @@ class Tab(val doc: Document) {
     var viewport = IntSize.Zero
     var fitted = false
 
-    var selection by mutableStateOf<Selection?>(null)
+    private var area by mutableStateOf<Selection?>(null)
+    private var areaOn: List<Layer>? = null
+    var selection: Selection?
+        get() = area
+        set(v) {
+            area = v
+            areaOn = state.layers
+        }
+
+    /** Nada mudou na imagem desde que a área foi marcada: a seleção é o último passo a desfazer. */
+    val selectedLast: Boolean get() = area != null && areaOn === state.layers
+
     var floating by mutableStateOf<Floating?>(null)
 
     /** Estado anterior ao objeto solto, para desfazer tudo de uma vez. */
