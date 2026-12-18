@@ -9,6 +9,7 @@ import app.dionisio.engine.Resample
 import app.dionisio.engine.ShapeKind
 import app.dionisio.engine.readArgb
 import app.dionisio.ui.AdjustPanel
+import app.dionisio.ui.Clip
 import app.dionisio.ui.Retouch
 import app.dionisio.ui.Tab
 import app.dionisio.ui.Tool
@@ -34,7 +35,7 @@ class UseTest {
 
     init {
         val c = Clipboard("teste")
-        s.ui { act.clipboard = { c } }
+        s.ui { Clip.clipboard = { c } }
     }
 
     @AfterTest

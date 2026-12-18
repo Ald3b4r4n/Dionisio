@@ -5,7 +5,7 @@
 <h1 align="center">Dionisio</h1>
 
 <p align="center">
-  Editor de imagens para Windows: a simplicidade do Paint, com camadas, 16 bits por canal,<br>
+  Editor de imagens para Windows e Android: a simplicidade do Paint, com camadas, 16 bits por canal,<br>
   JPEG XL, AVIF e HEIC, IA que remove o fundo sem internet e saída para PDF, Word e impressora.<br>
   Grátis, de código aberto, sem conta e sem anúncios.
 </p>
@@ -20,15 +20,18 @@
 
 ## Baixar
 
-Na [página de releases](https://github.com/Ald3b4r4n/Dionisio/releases/latest), para Windows 10 e 11 de 64 bits:
+Na [página de releases](https://github.com/Ald3b4r4n/Dionisio/releases/latest):
 
 | Arquivo | Para quem |
 |---|---|
-| `Dionisio-x.y.z-windows-setup.exe` | Instalador comum. Não pede administrador e se atualiza pelo próprio app. |
-| `Dionisio-x.y.z-windows.msi` | Instalação por linha de comando ou em rede. |
-| `Dionisio-x.y.z-windows-portable.zip` | Sem instalar: extraia e abra `Dionisio.exe`. |
+| `Dionisio-x.y.z-windows-setup.exe` | Windows 10 e 11 de 64 bits. Instalador comum: não pede administrador e se atualiza pelo próprio app. |
+| `Dionisio-x.y.z-windows.msi` | Windows, instalação por linha de comando ou em rede. |
+| `Dionisio-x.y.z-windows-portable.zip` | Windows, sem instalar: extraia e abra `Dionisio.exe`. |
+| `Dionisio-x.y.z-android.apk` | Celulares e tablets com Android 10 ou mais novo (processador ARM de 64 bits, o de quase todos os aparelhos desde 2019). |
 
-Não é preciso ter Java. Os arquivos não têm assinatura digital paga, então o Windows pode mostrar o aviso do SmartScreen na primeira vez ("Mais informações" e depois "Executar assim mesmo"). A remoção de fundo com IA usa o Visual C++ da Microsoft, presente na maioria dos computadores; se faltar, o app avisa e mostra onde baixar. Os hashes ficam em `SHA256SUMS.txt`.
+**No Android:** abra o link da release no celular, baixe o `.apk` e toque nele. Na primeira vez o Android pede para permitir instalar apps do navegador ou do gerenciador de arquivos; depois disso, as atualizações aparecem no próprio Dionisio. O app não está na Play Store.
+
+**No Windows:** não é preciso ter Java. Os arquivos não têm assinatura digital paga, então o Windows pode mostrar o aviso do SmartScreen na primeira vez ("Mais informações" e depois "Executar assim mesmo"). A remoção de fundo com IA usa o Visual C++ da Microsoft, presente na maioria dos computadores; se faltar, o app avisa e mostra onde baixar. Os hashes ficam em `SHA256SUMS.txt`.
 
 ## O que ele faz
 
@@ -86,6 +89,24 @@ Não é preciso ter Java. Os arquivos não têm assinatura digital paga, então 
   <img src="docs/screenshots/corte.png" width="410" alt="Corte com a regra dos terços">
 </p>
 
+## No Android
+
+O mesmo editor, com as mesmas ferramentas, adaptado ao toque. Um dedo desenha; dois dedos movem e aproximam a imagem. Tocar e segurar qualquer botão, menu ou opção mostra a explicação dele, escrita para quem usa o dedo, não o mouse.
+
+<p align="center">
+  <img src="docs/screenshots/android-inicio.png" width="200" alt="Tela inicial no celular, com os arquivos recentes e de onde vieram">
+  <img src="docs/screenshots/android-editor.png" width="200" alt="Editor no celular com a foto da lagoa">
+  <img src="docs/screenshots/android-explicacao.png" width="200" alt="Explicação da varinha mágica ao tocar e segurar">
+  <img src="docs/screenshots/android-recorte.png" width="200" alt="Fundo removido pela IA no celular: só o barco ficou">
+  <img src="docs/screenshots/android-salvar.png" width="200" alt="Salvar como no celular, com JPEG XL, AVIF, HEIC e WebP">
+</p>
+
+- **Fotografar documento** abre a câmera, e a foto entra pronta para endireitar e exportar em PDF ou Word.
+- **Compartilhar** manda a imagem para qualquer app; e qualquer app pode mandar fotos para o Dionisio.
+- Abrir e salvar usam o seletor de arquivos do Android: dá para gravar em Downloads, no cartão de memória ou em outro lugar que apareça no seletor, como o Google Drive. Ao salvar, o arquivo original é atualizado.
+- Remover fundo com IA e o reconhecimento de texto rodam no aparelho, sem internet. O reconhecimento lê o alfabeto latino (português, inglês, espanhol e outras línguas).
+- Fica de fora no celular o que depende do Windows: captura de tela, scanner, atalhos de teclado, JPEG 2000, OpenEXR, SVG e RAW de câmera.
+
 ## Formatos de imagem
 
 <p align="center">
@@ -111,7 +132,7 @@ Não é preciso ter Java. Os arquivos não têm assinatura digital paga, então 
 | SVG, RAW de câmera (DNG, CR2, CR3, NEF, ARW…), DDS, HDR, XCF e outros | sim | não | | | |
 | PDF (páginas como imagem) | sim | sim | | | |
 
-¹ Usa o codificador do Windows: requer as extensões HEIF e HEVC da Microsoft Store.<br>
+¹ No Windows usa o codificador do sistema: requer as extensões HEIF e HEVC da Microsoft Store. No Android o codificador vem no app.<br>
 ² O PSD abre a composição pronta e salva achatado. Para guardar camadas, use o projeto `.dionisio`.
 
 **JPG em JPEG XL sem recomprimir:** em "Converter vários arquivos", um JPG vira JXL cerca de 20% menor e pode voltar ao JPG original, bit a bit.
@@ -149,21 +170,24 @@ A lista completa de atalhos do teclado fica em **Ajuda > Atalhos do teclado**.
 
 ## Privacidade
 
-As imagens nunca saem do computador, nem para a IA que remove o fundo. A única conexão é a consulta à última versão no GitHub, que pode ser desligada em **Arquivo > Preferências**.
+As imagens nunca saem do computador ou do celular, nem para a IA que remove o fundo nem para o reconhecimento de texto. A única conexão é a consulta à última versão no GitHub, que pode ser desligada nas **Preferências**. No Android, o envio de estatísticas de uso que vem embutido nas bibliotecas do ONNX Runtime e do ML Kit foi retirado do app.
 
 ## Compilar
 
-Requisitos: Windows, JDK 17 (com `JAVA_HOME`) e PowerShell 7.
+Requisitos: Windows, JDK 17 (com `JAVA_HOME`) e PowerShell 7. Para o Android, também o SDK do Android (com `ANDROID_HOME`) e a assinatura em `keystore.properties`, que fica fora do Git.
 
 ```powershell
-.\scripts\get-codecs.ps1     # baixa ImageMagick, libjxl e a IA de recorte e confere o SHA-256
-.\gradlew.bat :desktop:run   # executa
-.\gradlew.bat :desktop:test  # testes, inclusive de uso da interface
-.\scripts\build.ps1          # testa e gera os pacotes em dist\
-.\scripts\release.ps1        # publica a release e apaga a anterior
+.\scripts\get-codecs.ps1                 # baixa ImageMagick, libjxl e a IA de recorte e confere o SHA-256
+.\gradlew.bat :desktop:run               # executa no Windows
+.\gradlew.bat :desktop:test              # testes, inclusive de uso da interface
+.\gradlew.bat :android:assembleDebug     # APK de teste (-Pdionisio.abis=x86_64 para o emulador)
+.\scripts\build.ps1                      # testa e gera os pacotes do Windows e do Android em dist\
+.\scripts\release.ps1                    # publica a release e apaga a anterior
 ```
 
-`build.ps1` recria `dist\` a cada execução e remove os resíduos: só a build atual fica no disco.
+`build.ps1` recria `dist\` a cada execução e remove os resíduos: só a build atual fica no disco. A cópia de trabalho, os temporários e o cache do Gradle ficam no mesmo disco do projeto e são apagados no fim.
+
+O código do editor (`shared`) é o mesmo nos dois sistemas. Cada um tem o seu módulo para o que é próprio dele: `desktop` (Windows) e `android`.
 
 | Pasta | Conteúdo |
 |---|---|
@@ -171,7 +195,7 @@ Requisitos: Windows, JDK 17 (com `JAVA_HOME`) e PowerShell 7.
 | `capture` | Captura de tela e junção de páginas que rolam |
 | `codec` | Leitura e gravação das imagens, projeto `.dionisio` e ponte com o Windows e recorte com IA |
 | `docs` | PDF, Word, ODT, PowerPoint, RTF, HTML e impressão |
-| `ui` | Interface em Compose Multiplatform |
+| `ui` | Interface em Compose Multiplatform; no Android, a tela de celular fica em `android/.../ui/Phone.kt` |
 | `support` | Preferências, atualização e pastas |
 
 As capturas desta página são da interface real, geradas por `.\gradlew.bat :desktop:screenshots`. A foto da lagoa foi criada por IA para servir de exemplo.
@@ -187,6 +211,7 @@ O Dionisio usa a [licença MIT](LICENSE). Ele acompanha e utiliza:
 [Compose Multiplatform](https://github.com/JetBrains/compose-multiplatform) e Kotlin (Apache 2.0),
 [PDFBox](https://pdfbox.apache.org) (Apache 2.0) e
 [JNA](https://github.com/java-native-access/jna) (Apache 2.0).
+No Android, também [jxl-coder](https://github.com/awxkee/jxl-coder) e [avif-coder](https://github.com/awxkee/avif-coder) (Apache 2.0, com libjxl, libavif, libheif e dav1d) e o reconhecimento de texto do [ML Kit](https://developers.google.com/ml-kit/terms) (termos do Google).
 
 ---
 

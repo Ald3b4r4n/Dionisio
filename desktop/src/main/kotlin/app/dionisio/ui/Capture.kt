@@ -18,12 +18,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-enum class CaptureKind(val label: String, val about: String) {
-    PART("Uma parte ou uma janela", "Arraste para marcar um pedaço da tela, ou clique numa janela"),
-    SCREEN("A tela inteira", "Copia tudo o que aparece no monitor"),
-    SCROLL("Uma página que rola", "Desce a página sozinho e junta tudo numa imagem comprida"),
-}
-
 /** Captura da tela: esconde o Dionisio, copia o que foi pedido e abre numa aba nova. */
 class Capture(private val ed: Editor) {
     private var running = false

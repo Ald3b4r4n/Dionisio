@@ -2,7 +2,7 @@ import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
-    alias(libs.plugins.kotlin.jvm)
+    id("org.jetbrains.kotlin.jvm")
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.compose.multiplatform)
 }
@@ -56,6 +56,9 @@ val generateVersion = tasks.register("generateVersion") {
     }
 }
 sourceSets["main"].kotlin.srcDir(generateVersion)
+// Motor, formatos e interface compartilhados com o Android (mesmo código-fonte).
+sourceSets["main"].kotlin.srcDir("../shared/src/main/kotlin")
+sourceSets["main"].resources.srcDir("../shared/src/main/resources")
 
 // Codecs nativos (ImageMagick e libjxl), obtidos por scripts/get-codecs.ps1.
 val codecsDir = rootProject.layout.projectDirectory.dir("codecs")

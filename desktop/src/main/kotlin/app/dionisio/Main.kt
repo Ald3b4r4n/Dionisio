@@ -27,6 +27,7 @@ import app.dionisio.ui.CanvasInput
 import app.dionisio.ui.Dialog
 import app.dionisio.ui.DionisioApp
 import app.dionisio.ui.Editor
+import app.dionisio.ui.frame
 import app.dionisio.ui.Ivory
 import app.dionisio.ui.Keys
 import app.dionisio.ui.PolarNight

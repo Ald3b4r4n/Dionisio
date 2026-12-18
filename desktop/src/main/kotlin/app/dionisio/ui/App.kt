@@ -106,16 +106,6 @@ import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
-fun resourceImage(name: String): ImageBitmap =
-    org.jetbrains.skia.Image.makeFromEncoded(Editor::class.java.getResourceAsStream("/$name")!!.use { it.readBytes() }).toComposeImageBitmap()
-
-private val logo: ImageBitmap by lazy { resourceImage("dionisio.png") }
-
-/** Enquadramento fechado no prisma, para tamanhos pequenos. */
-private val smallLogo: ImageBitmap by lazy { resourceImage("dionisio-pequeno.png") }
-
-@Composable
-fun Logo(size: Dp) = Image(if (size < 40.dp) smallLogo else logo, "Dionisio", Modifier.size(size), filterQuality = androidx.compose.ui.graphics.FilterQuality.High)
 
 @Composable
 fun DionisioApp(ed: Editor, input: CanvasInput) {
@@ -222,7 +212,7 @@ private fun MenuBar(ed: Editor) {
             MenuRow("Copiar todas as camadas", shortcut = "Ctrl+Shift+C", enabled = has, onClick = run { act.copy(merged = true) })
             MenuRow("Colar", Icons.Outlined.ContentPaste, "Ctrl+V", onClick = run { act.paste() })
             MenuRow("Colar como nova imagem", shortcut = "Ctrl+Shift+V", onClick = run { act.paste(asNew = true) })
-            MenuRow("Inserir imagem de um arquivo…", Icons.Outlined.PhotoLibrary, enabled = has, onClick = run { ed.pickImages("Inserir imagem").firstOrNull()?.let(act::insert) })
+            MenuRow("Inserir imagem de um arquivo…", Icons.Outlined.PhotoLibrary, enabled = has, onClick = run { ed.pickImages("Inserir imagem", multiple = false) { act.insert(it.first()) } })
             MenuLine()
             MenuRow("Selecionar tudo", shortcut = "Ctrl+A", enabled = has, onClick = run(act::selectAll))
             MenuRow("Inverter seleção", shortcut = "Ctrl+Shift+I", enabled = has && tab.selection != null, onClick = run(act::invertSelection))
@@ -378,16 +368,6 @@ private fun StatusBar(ed: Editor, tab: Tab, input: CanvasInput) {
 
 // ---- Tela inicial
 
-class Preset(val label: String, val w: Int, val h: Int, val about: String, val dpi: Float = 96f)
-
-val presets = listOf(
-    Preset("Tela em branco", 1280, 720, "1280 × 720"),
-    Preset("Full HD", 1920, 1080, "1920 × 1080"),
-    Preset("4K", 3840, 2160, "3840 × 2160"),
-    Preset("Quadrado", 1080, 1080, "1080 × 1080"),
-    Preset("Vertical", 1080, 1920, "1080 × 1920"),
-    Preset("Folha A4", 2480, 3508, "300 dpi", 300f),
-)
 
 @Composable
 private fun StartScreen(ed: Editor, modifier: Modifier) {
@@ -521,17 +501,6 @@ private fun BusyOverlay(ed: Editor) {
             CircularProgressIndicator(Modifier.size(22.dp), color = pal.accent, trackColor = pal.ice, strokeWidth = 2.5.dp)
             Text(b.label, Modifier.padding(horizontal = 16.dp).widthIn(max = 360.dp))
             AppButton("Cancelar", kind = Btn.GHOST) { ed.cancelBusy() }
-        }
-    }
-}
-
-/** Impede que cliques e rolagem cheguem ao que está embaixo. */
-fun Modifier.blockInput(onClick: () -> Unit = {}) = pointerInput(Unit) {
-    awaitPointerEventScope {
-        while (true) {
-            val e = awaitPointerEvent()
-            if (e.type == PointerEventType.Press && e.changes.none { it.isConsumed }) onClick()
-            e.changes.forEach { it.consume() }
         }
     }
 }

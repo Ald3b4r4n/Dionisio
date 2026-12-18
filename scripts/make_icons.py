@@ -65,3 +65,13 @@ small.putalpha(squircle(128, 0, 5.0))
 save(small, "desktop", "src", "main", "resources", "dionisio-pequeno.png")
 frames[-1].save(os.path.join(ROOT, "art", "dionisio.ico"), sizes=[(n, n) for n in sizes], append_images=frames[:-1])
 print("ok")
+
+
+# Android: camada de fundo do ícone adaptativo (o sistema recorta em círculo ou squircle) e PNG antigo.
+RES = ("android", "src", "main", "res")
+inner = base.crop((int(N * 0.08), int(N * 0.08), int(N * 0.92), int(N * 0.92)))
+for name, dp in {"mdpi": 1, "hdpi": 1.5, "xhdpi": 2, "xxhdpi": 3, "xxxhdpi": 4}.items():
+    full = round(108 * dp)
+    save(inner.resize((full, full), Image.LANCZOS).convert("RGB"), *RES, f"mipmap-{name}", "ic_launcher_background.png")
+    save(Image.new("RGBA", (full, full), (0, 0, 0, 0)), *RES, f"mipmap-{name}", "ic_launcher_foreground.png")
+    save(icon.resize((round(48 * dp), round(48 * dp)), Image.LANCZOS), *RES, f"mipmap-{name}", "ic_launcher.png")

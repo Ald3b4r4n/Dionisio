@@ -4,15 +4,6 @@ import java.io.File
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
-data class OcrWord(val text: String, val x: Float, val y: Float, val w: Float, val h: Float)
-data class OcrLine(val words: List<OcrWord>) {
-    val text: String get() = words.joinToString(" ") { it.text }
-    val x get() = words.minOf { it.x }
-    val top get() = words.minOf { it.y }
-    val bottom get() = words.maxOf { it.y + it.h }
-    val height get() = bottom - top
-}
-
 /** Recursos do Windows acessados pelo script win/dionisio.ps1 (PowerShell 5.1, que traz o WinRT). */
 object WinBridge {
     val isWindows = "windows" in System.getProperty("os.name").lowercase()

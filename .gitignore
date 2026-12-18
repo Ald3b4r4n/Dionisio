@@ -13,3 +13,9 @@ hs_err_pid*.log
 replay_pid*.log
 # Codecs nativos: baixados e conferidos por scripts/get-codecs.ps1
 codecs/windows/
+
+# Assinatura do APK: nunca vai para o Git
+keystore/
+keystore.properties
+*.jks
+*.keystore
