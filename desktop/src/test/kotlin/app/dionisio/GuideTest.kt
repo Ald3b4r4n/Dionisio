@@ -11,6 +11,7 @@ import app.dionisio.engine.Depth
 import app.dionisio.engine.Effect
 import app.dionisio.engine.FileRef
 import app.dionisio.engine.Look
+import app.dionisio.engine.LookGroup
 import app.dionisio.ui.AdjustPanel
 import app.dionisio.ui.Beside
 import app.dionisio.ui.Dialog
@@ -76,6 +77,8 @@ class GuideTest {
         for (p in listOf(AdjustPanel.Color, AdjustPanel.Looks) + Effect.entries.map { AdjustPanel.Fx(it) }) {
             s.ui { ed.actions.openAdjust(p) }
             s.idle()
+            // Só a categoria aberta mostra os estilos: passa por todas.
+            if (p == AdjustPanel.Looks) for (g in LookGroup.entries + null) s.ui { ed.lookGroup = g }.also { s.idle() }
             s.ui { ed.actions.cancelAdjust() }
             s.idle()
         }
@@ -127,7 +130,7 @@ class GuideTest {
             "Adicionar…", "Memória", "Programa padrão para imagens", "Criar Word…", "Páginas", "Entendi", "Não salvar", "Recuperar", "LinkedIn", "Temperatura", "Sépia", "Só esta", "Fixar", "Capturar a tela…", "Apagar objeto", "Endireitar documento…", "Capturar", "Uma página que rola",
             "Pincel de desfazer", "Voltar ao começo", "Mudar o texto", "Mudar o ajuste", "Retirar este ajuste", "Próximo número", "Achar a folha", "Limitar o tamanho do arquivo",
         )
-        assertEquals(emptyList(), sample - seen)
+        assertEquals(emptyList(), sample + Look.entries.map { it.label } + LookGroup.entries.map { it.label } + Effect.entries.map { it.label } - seen)
     }
 
     @Test

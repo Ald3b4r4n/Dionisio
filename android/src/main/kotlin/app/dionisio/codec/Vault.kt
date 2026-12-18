@@ -1,13 +1,21 @@
 package app.dionisio.codec
 
+import android.app.RecoverableSecurityException
+import android.content.ContentValues
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.os.Looper
 import android.provider.DocumentsContract
+import android.provider.MediaStore
 import android.provider.OpenableColumns
 import app.dionisio.android.AppContext
 import java.io.File
 import java.util.Properties
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
 
 /**
  * O resto do Dionisio trabalha com arquivos. No Android as imagens chegam como endereços (Uri)
@@ -98,6 +106,34 @@ object Vault {
         return d
     }
 
+    /** Conversão em lote sem pasta escolhida: o que for gravado aqui vai para Downloads/Dionisio. */
+    val downloads: File get() = File(dir, "downloads").apply { mkdirs() }
+
+    fun folderName(d: File): String {
+        if (d == downloads) return "Downloads › Dionisio"
+        val tree = trees[d.absolutePath]?.let(Uri::parse) ?: return d.name
+        val path = runCatching { DocumentsContract.getTreeDocumentId(tree) }.getOrNull()?.substringAfter(':', "").orEmpty()
+        return if (path.isBlank()) "pasta escolhida" else path.trimEnd('/').replace("/", " › ")
+    }
+
+    private fun addDownload(f: File) {
+        val r = ctx.contentResolver
+        val values = ContentValues().apply {
+            put(MediaStore.Downloads.DISPLAY_NAME, f.name)
+            put(MediaStore.Downloads.MIME_TYPE, mime(f.extension))
+            put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/Dionisio")
+            put(MediaStore.Downloads.IS_PENDING, 1)
+        }
+        val uri = r.insert(MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), values) ?: throw CodecException("O Android não aceitou ${f.name} em Downloads.")
+        try {
+            r.openOutputStream(uri)!!.use { o -> f.inputStream().use { it.copyTo(o) } }
+            r.update(uri, ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }, null, null)
+        } catch (e: Exception) {
+            r.delete(uri, null, null)
+            throw CodecException("Não foi possível gravar ${f.name} em Downloads.", e)
+        }
+    }
+
     fun uriOf(f: File): Uri? = links[f.absolutePath]?.let(Uri::parse)
 
     fun isFolder(d: File) = trees.containsKey(d.absolutePath)
@@ -120,6 +156,7 @@ object Vault {
     fun push(f: File) {
         val path = f.absolutePath
         var uri = links[path]?.let(Uri::parse)
+        if (uri == null && f.parentFile == downloads) return addDownload(f)
         if (uri == null) {
             val tree = trees[f.parentFile?.absolutePath]?.let(Uri::parse) ?: return
             val parent = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
@@ -128,14 +165,36 @@ object Vault {
             links[path] = uri.toString()
             persist()
         }
-        try {
+        fun write() {
             val out = runCatching { ctx.contentResolver.openOutputStream(uri, "wt") }.getOrNull() ?: ctx.contentResolver.openOutputStream(uri, "w")
             out!!.use { o -> f.inputStream().use { it.copyTo(o) } }
+        }
+        try {
+            try {
+                write()
+            } catch (e: SecurityException) {
+                // Foto da galeria tirada por outro app (a câmera): o Android pede a confirmação da pessoa.
+                if (!allow(uri, e)) throw e
+                write()
+            }
         } catch (e: SecurityException) {
-            throw CodecException("O Android não deixou gravar em ${f.name}. Use Salvar como e escolha outro lugar.", e)
+            throw CodecException("O Android não deixou gravar em ${f.name}. Use Salvar como e escolha outro lugar, ou Salvar cópia na galeria, no menu.", e)
         } catch (e: Exception) {
             throw CodecException("Não foi possível gravar ${f.name} no aparelho.", e)
         }
+    }
+
+    /** Pede ao Android para alterar uma foto da galeria e espera a resposta. Chamado fora da linha da interface. */
+    private fun allow(uri: Uri, e: SecurityException): Boolean {
+        if (uri.authority != MediaStore.AUTHORITY || Looper.myLooper() == Looper.getMainLooper()) return false
+        val act = AppContext.activity ?: return false
+        val sender = when {
+            Build.VERSION.SDK_INT >= 30 -> runCatching { MediaStore.createWriteRequest(ctx.contentResolver, listOf(uri)).intentSender }.getOrNull()
+            else -> (e as? RecoverableSecurityException)?.userAction?.actionIntent?.intentSender
+        } ?: return false
+        val answer = CompletableFuture<Boolean>()
+        AppContext.onMain { act.askSystem(sender) { answer.complete(it) } }
+        return runCatching { answer.get(10, TimeUnit.MINUTES) }.getOrDefault(false)
     }
 
     /** Recentes: refaz a cópia de trabalho quando o sistema a apagou. */

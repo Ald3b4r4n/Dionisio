@@ -12,6 +12,7 @@ import app.dionisio.codec.ImageFormat
 import app.dionisio.codec.Project
 import app.dionisio.codec.SaveOptions
 import app.dionisio.docs.PdfImport
+import app.dionisio.engine.LookGroup
 import app.dionisio.engine.BrushKind
 import app.dionisio.engine.Depth
 import app.dionisio.engine.DocState
@@ -186,6 +187,8 @@ class Editor(val settings: Settings, val scope: CoroutineScope) {
     var explain by mutableStateOf(settings.flag("explicacoes", true))
     val hints = Hints()
     var theme by mutableStateOf(ThemeMode.entries.firstOrNull { it.name == settings["tema"] } ?: ThemeMode.LIGHT)
+    /** Categoria aberta no painel de filtros; null = efeitos. */
+    var lookGroup by mutableStateOf<LookGroup?>(LookGroup.BASIC)
     var sidePanel by mutableStateOf(settings.flag("painel", !TOUCH))
     var cursor by mutableStateOf<Point?>(null)
     val recents = mutableStateListOf<String>().apply { addAll(settings.list("recentes")) }
@@ -367,6 +370,8 @@ class Editor(val settings: Settings, val scope: CoroutineScope) {
     fun pickSave(title: String, name: String, ext: String, done: (File) -> Unit) = host.pickSave(title, name, ext, done)
 
     fun pickFolder(title: String, initial: File?, done: (File) -> Unit) = host.pickFolder(title, initial, done)
+    val batchFolder: File? get() = host.batchFolder
+    fun folderName(dir: File) = host.folderName(dir)
 
     fun baseName(t: Tab): String = t.title.let { n ->
         val ext = File(n).extension.lowercase()

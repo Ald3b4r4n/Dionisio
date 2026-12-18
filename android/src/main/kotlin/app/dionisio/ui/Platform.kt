@@ -21,6 +21,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -107,48 +108,54 @@ fun fontFamilies(): List<String> = families.keys.toList()
 fun Image.toBitmap(): ImageBitmap = Codecs.toBitmap(this).asImageBitmap()
 
 /**
- * No Android a tela não é do Skia: desenha numa superfície do Skia do tamanho da área e
- * copia o resultado para um Bitmap do Android, reaproveitado entre os quadros.
+ * No Android a tela não é do Skia: desenha numa superfície do Skia do tamanho da área e copia o
+ * resultado para um Bitmap do Android. Cada área de desenho tem a sua folha: o Android só lê o
+ * Bitmap depois que todas terminaram, e numa folha dividida a última apagaria as outras.
  */
-private class SkiaLayer {
-    var surface: Surface? = null
-    var bitmap: android.graphics.Bitmap? = null
-    val pixels = org.jetbrains.skia.Bitmap()
+class SkiaSheet {
+    private var surface: Surface? = null
+    private var bitmap: android.graphics.Bitmap? = null
+    private val pixels = org.jetbrains.skia.Bitmap()
 
-    fun ensure(w: Int, h: Int) {
-        if (surface?.width == w && surface?.height == h) return
+    fun draw(scope: DrawScope, block: (org.jetbrains.skia.Canvas) -> Unit) {
+        val w = scope.size.width.toInt()
+        val h = scope.size.height.toInt()
+        if (w <= 0 || h <= 0) return
+        if (surface?.width != w || surface?.height != h) {
+            surface?.close()
+            val info = ImageInfo(w, h, ColorType.RGBA_8888, ColorAlphaType.PREMUL, ColorSpace.sRGB)
+            surface = Surface.makeRaster(info)
+            // O Bitmap anterior pode estar no quadro que a tela ainda mostra: fica para o coletor.
+            bitmap = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+            pixels.allocPixels(info)
+        }
+        val s = surface!!
+        s.canvas.clear(0)
+        s.canvas.save()
+        block(s.canvas)
+        s.canvas.restore()
+        s.readPixels(pixels, 0, 0)
+        val px = pixels.peekPixels() ?: return
+        bitmap!!.copyPixelsFromBuffer(org.jetbrains.skia.impl.BufferUtil.getByteBufferFromPointer(px.addr, w * h * 4))
+        scope.drawContext.canvas.nativeCanvas.drawBitmap(bitmap!!, 0f, 0f, null)
+    }
+
+    fun close() {
         surface?.close()
-        bitmap?.recycle()
-        val info = ImageInfo(w, h, ColorType.RGBA_8888, ColorAlphaType.PREMUL, ColorSpace.sRGB)
-        surface = Surface.makeRaster(info)
-        bitmap = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
-        pixels.allocPixels(info)
+        surface = null
+        bitmap = null
+        pixels.close()
     }
 }
 
-private val layers = ThreadLocal.withInitial { HashMap<Long, SkiaLayer>() }
-
-fun DrawScope.drawSkia(block: (org.jetbrains.skia.Canvas) -> Unit) {
-    val w = size.width.toInt()
-    val h = size.height.toInt()
-    if (w <= 0 || h <= 0) return
-    // Uma camada por tamanho: a régua, a tela e a seleção não disputam o mesmo Bitmap.
-    val key = (w.toLong() shl 32) or h.toLong()
-    val map = layers.get()!!
-    if (map.size > 12) { map.values.forEach { it.surface?.close(); it.bitmap?.recycle() }; map.clear() }
-    val l = map.getOrPut(key) { SkiaLayer() }
-    l.ensure(w, h)
-    val s = l.surface!!
-    s.canvas.clear(0)
-    s.canvas.save()
-    block(s.canvas)
-    s.canvas.restore()
-    s.readPixels(l.pixels, 0, 0)
-    val px = l.pixels.peekPixels() ?: return
-    val buf = org.jetbrains.skia.impl.BufferUtil.getByteBufferFromPointer(px.addr, w * h * 4)
-    l.bitmap!!.copyPixelsFromBuffer(buf)
-    drawContext.canvas.nativeCanvas.drawBitmap(l.bitmap!!, 0f, 0f, null)
+@Composable
+fun rememberSkiaSheet(): SkiaSheet {
+    val sheet = remember { SkiaSheet() }
+    DisposableEffect(sheet) { onDispose { sheet.close() } }
+    return sheet
 }
+
+fun DrawScope.drawSkia(sheet: SkiaSheet, block: (org.jetbrains.skia.Canvas) -> Unit) = sheet.draw(this, block)
 
 /** Texto diagramado pelo Compose, pintado num Bitmap e colado na imagem do motor. */
 fun paintText(c: org.jetbrains.skia.Canvas, layout: TextLayoutResult) {
@@ -185,7 +192,9 @@ class AndroidHost(private val ed: Editor) : Host {
     }
 
     override fun pickImages(title: String, multiple: Boolean, done: (List<File>) -> Unit) {
-        activity.pickOpen(multiple) { uris -> if (uris.isNotEmpty()) offMain({ uris.map { Vault.open(it) } }, done) }
+        GalleryState.request = GalleryState.Request(title, multiple, files = {
+            activity.pickOpen(multiple) { uris -> if (uris.isNotEmpty()) offMain({ uris.map { Vault.open(it) } }, done) }
+        }) { uris -> offMain({ uris.map { Vault.open(it, persist = false) } }, done) }
     }
 
     override fun pickSave(title: String, name: String, ext: String, done: (File) -> Unit) {
@@ -195,6 +204,10 @@ class AndroidHost(private val ed: Editor) : Host {
     override fun pickFolder(title: String, initial: File?, done: (File) -> Unit) {
         activity.pickTree { uri -> uri?.let { done(Vault.folder(it)) } }
     }
+
+    override val batchFolder: File get() = Vault.downloads
+
+    override fun folderName(dir: File): String = Vault.folderName(dir)
 
     override fun openExternal(f: File) {
         val ctx = activity

@@ -11,6 +11,7 @@ import app.dionisio.engine.Depth
 import app.dionisio.engine.Effect
 import app.dionisio.engine.LayerBlend
 import app.dionisio.engine.Look
+import app.dionisio.engine.LookGroup
 import app.dionisio.engine.Resample
 import app.dionisio.engine.ShapeKind
 
@@ -157,16 +158,76 @@ val ShapeKind.help: Help?
 
 val Look.help: Help
     get() = when (this) {
-        Look.GRAY -> Help("Tira toda a cor e mantém os tons de cinza.", example = "retrato clássico ou economizar tinta ao imprimir.")
-        Look.SEPIA -> Help("Tom amarronzado de foto antiga.", example = "foto de família com ar de álbum.")
-        Look.NOIR -> Help("Preto e branco de contraste forte.", example = "cena noturna dramática.")
+        Look.VIVID -> Help("Deixa as cores bem mais fortes.", example = "comida, flores e viagens.")
         Look.WARM -> Help("Puxa para o amarelo e o laranja.", example = "dar sensação de fim de tarde.")
         Look.COOL -> Help("Puxa para o azul.", example = "inverno, mar ou madrugada.")
-        Look.VIVID -> Help("Deixa as cores bem mais fortes.", example = "comida, flores e viagens.")
-        Look.VINTAGE -> Help("Cores apagadas e levemente amareladas, como filme antigo.", example = "foto com cara dos anos 70.")
+        Look.BRIGHT -> Help("Clareia tudo e abre as sombras.", example = "foto tirada dentro de casa, sem muita luz.")
+        Look.PUNCH -> Help("Escurece o escuro e clareia o claro.", example = "foto sem graça de dia nublado.")
+        Look.SOFT -> Help("Tira a dureza das sombras e dos brilhos.", example = "retrato tirado no sol forte.")
         Look.FADED -> Help("Clareia os pretos e diminui a cor.", example = "fundo discreto para pôr texto.")
+        Look.DRAMA -> Help("Contraste forte com as cores contidas.", example = "tempestade, arquitetura ou esporte.")
+        Look.GOLDEN -> Help("Aquece a pele com um tom dourado.", example = "retrato ao ar livre.")
+        Look.PEACH -> Help("Tom de pêssego, claro e delicado.", example = "selfie ou foto de bebê.")
+        Look.ROSE -> Help("Um rosado leve nas sombras e na pele.", example = "foto de casal ou de maquiagem.")
+        Look.PORCELAIN -> Help("Pele clara e uniforme, com pouca cor.", example = "retrato com ar de editorial.")
+        Look.STUDIO -> Help("Contraste limpo, com cores naturais.", example = "foto de perfil profissional.")
+        Look.BRONZE -> Help("Deixa a pele com tom de sol.", example = "fotos de verão e de academia.")
+        Look.SEPIA -> Help("Tom amarronzado de foto antiga.", example = "foto de família com ar de álbum.")
+        Look.VINTAGE -> Help("Cores apagadas e levemente amareladas, como filme antigo.", example = "foto com cara de guardada na gaveta.")
+        Look.INSTANT -> Help("Sombras azuladas e brancos creme, como a foto que sai na hora da câmera.", example = "lembrança de festa.")
+        Look.SEVENTIES -> Help("Laranja e marrom, com os pretos lavados.", example = "foto com cara dos anos 70.")
+        Look.EIGHTIES -> Help("Cores fortes com sombras arroxeadas.", example = "festa temática dos anos 80.")
+        Look.NINETIES -> Help("Contraste de filme revelado na loja, com sombras esverdeadas.", example = "foto de amigos com cara dos anos 90.")
+        Look.COLORFILM -> Help("Cores cheias e luzes amareladas, como um bom filme fotográfico.", example = "viagem e rua.")
+        Look.EXPIRED -> Help("Sombras roxas e cores gastas, como filme fora da validade.", example = "foto artística, com defeito de propósito.")
+        Look.TEAL_ORANGE -> Help("Sombras azuladas e luzes alaranjadas, o visual mais comum do cinema.", example = "pessoa em destaque numa cidade à noite.")
+        Look.ACTION -> Help("Contraste pesado e cores secas.", example = "carros, esporte e treino.")
+        Look.SUSPENSE -> Help("Pouca cor, com um verde azulado frio.", example = "corredor vazio ou rua deserta.")
+        Look.NIGHT -> Help("Escurece e deixa azul: uma foto de dia parece tirada à noite.", example = "cena noturna sem precisar esperar anoitecer.")
+        Look.WESTERN -> Help("Poeira, sol forte e tons de terra.", example = "estrada, sítio e cavalo.")
+        Look.DIGITAL -> Help("Tinge tudo de verde, como tela de computador antigo.", example = "foto de tecnologia.")
+        Look.SCIFI -> Help("Sombras violeta e luzes em ciano.", example = "prédios modernos e luzes da cidade.")
+        Look.ROMANCE -> Help("Luz macia com um rosado quente.", example = "casamento e ensaio de casal.")
+        Look.GRAY -> Help("Tira toda a cor e mantém os tons de cinza.", example = "retrato clássico ou economizar tinta ao imprimir.")
+        Look.NOIR -> Help("Preto e branco de contraste forte.", example = "cena noturna dramática.")
+        Look.SILVER -> Help("Preto e branco com um brilho metálico frio.", example = "arquitetura e joias.")
+        Look.CHARCOAL -> Help("Preto e branco escuro, com sombras fechadas.", example = "rosto marcante com luz de lado.")
+        Look.MIST -> Help("Preto e branco claro, sem pretos profundos.", example = "paisagem com neblina.")
+        Look.RED_FILTER -> Help("Preto e branco que escurece o azul: o céu fica quase preto e as nuvens saltam.", example = "paisagem com nuvens.")
+        Look.GREEN_FILTER -> Help("Preto e branco que dá mais detalhe à pele.", example = "retrato com ar de foto de estúdio antiga.")
+        Look.SELENIUM -> Help("Preto e branco com sombras levemente arroxeadas, como cópia de museu.", example = "foto para pôr na parede.")
+        Look.SUNSET -> Help("Laranja e rosa de sol baixo.", example = "praia ou cidade no fim do dia.")
+        Look.DAWN -> Help("Sombras lilás e luz clara de começo de dia.", example = "montanha, lago e neblina.")
+        Look.FOREST -> Help("Realça os verdes e fecha as sombras.", example = "trilha, jardim e plantas.")
+        Look.BEACH -> Help("Azul do mar mais vivo e areia clara.", example = "praia e piscina.")
+        Look.AUTUMN -> Help("Leva os verdes para o amarelo e o laranja.", example = "folhas, parque e campo.")
         Look.ICE -> Help("Quase sem cor, com um tom azulado bem claro.", example = "paisagem de neve.")
+        Look.DEEP_SKY -> Help("Azuis profundos e cores cheias.", example = "céu aberto com nuvens brancas.")
+        Look.APPETITE -> Help("Aquece e dá vida às cores do prato.", example = "pizza, bolo e churrasco.")
+        Look.FRESH -> Help("Claro e levemente verde.", example = "salada, fruta e suco.")
+        Look.COFFEE -> Help("Tons de marrom e creme.", example = "café, pão e livro.")
+        Look.RUSTIC -> Help("Contraste forte com cores de madeira.", example = "mesa posta e comida caseira.")
+        Look.CYANOTYPE -> Help("Azul e branco, como as primeiras cópias fotográficas.", example = "folhas, flores e desenhos técnicos.")
+        Look.WINE -> Help("Do vinho escuro ao rosa claro.", example = "capa de playlist ou convite.")
+        Look.EMERALD -> Help("Do verde escuro ao creme.", example = "cartaz de natureza.")
+        Look.NEON -> Help("Roxo e rosa, como letreiro de bar.", example = "foto de festa ou show.")
+        Look.SOLAR -> Help("Azul nas sombras e amarelo nas luzes.", example = "cartaz chamativo.")
+        Look.POP -> Help("Cores no limite, com contraste alto.", example = "brinquedos, grafite e desenho.")
+        Look.LILAC -> Help("Um véu lilás por cima das cores.", example = "flores e foto de sonho.")
+        Look.SWAP -> Help("Troca o vermelho pelo azul: a pele fica azulada e o céu, alaranjado.", example = "efeito de outro planeta.")
         Look.INVERT -> Help("Troca cada cor pela oposta, como um negativo.", example = "ver um negativo de filme digitalizado.")
+    }
+
+val LookGroup.help: Help
+    get() = when (this) {
+        LookGroup.BASIC -> Help("Para melhorar qualquer foto na hora.", example = "clarear, aquecer ou dar contraste.")
+        LookGroup.PORTRAIT -> Help("Feitos para pele e rosto.", example = "selfie e foto de perfil.")
+        LookGroup.FILM -> Help("Imitam foto revelada de outras épocas.", example = "lembranças com cara dos anos 70, 80 ou 90.")
+        LookGroup.CINEMA -> Help("Cores usadas em filmes e séries.", example = "dar clima a uma foto de rua.")
+        LookGroup.MONO -> Help("Vários jeitos de tirar a cor, do mais leve ao mais escuro.", example = "retrato clássico.")
+        LookGroup.NATURE -> Help("Para céu, mar, mato e montanha.", example = "fotos de viagem.")
+        LookGroup.FOOD -> Help("Para pratos, bebidas e mesa.", example = "cardápio ou post de receita.")
+        LookGroup.CREATIVE -> Help("Cores que não existem na cena, para cartaz e arte.", example = "capa de playlist.")
     }
 
 val Effect.help: Help
@@ -174,6 +235,12 @@ val Effect.help: Help
         Effect.BLUR -> Help("Embaça a imagem, ou só a parte selecionada.", "Raio maior, mais embaçado.", "selecionar o fundo e desfocar para destacar a pessoa.")
         Effect.SHARPEN -> Help("Realça as bordas e os detalhes.", "Vá aos poucos: demais cria contornos e ruído.", "foto levemente sem foco ou reduzida.")
         Effect.PIXELATE -> Help("Transforma a imagem, ou a seleção, em blocos.", "Para esconder só um ponto, selecione antes ou use Retoque.", "censurar um trecho de um print.")
+        Effect.GLOW -> Help("Espalha um brilho macio em volta das partes claras.", example = "noivos, velas e luzes de Natal.")
+        Effect.MINIATURE -> Help("Desfoca em cima e embaixo e reforça as cores: a cena parece uma maquete.", example = "rua ou estádio fotografado do alto.")
+        Effect.LEAK -> Help("Manchas de luz laranja nas bordas, como câmera velha com fresta.", example = "foto de viagem com ar antigo.")
+        Effect.COMIC -> Help("Contorna as formas de preto e simplifica as cores, como quadrinho.", "Intensidade maior, mais contornos.", "transformar um amigo em personagem.")
+        Effect.HALFTONE -> Help("Refaz a imagem com bolinhas de tinta, como jornal ou gibi impresso.", example = "cartaz com cara de impresso antigo.")
+        Effect.GLITCH -> Help("Separa o vermelho e o azul para os lados, como sinal de TV falhando.", example = "capa de música eletrônica.")
         Effect.VIGNETTE -> Help("Escurece os cantos e leva o olhar ao centro.", example = "retratos e pratos de comida.")
         Effect.GRAIN -> Help("Acrescenta grãos finos, como filme fotográfico.", example = "combinar com o filtro Noir.")
         Effect.POSTERIZE -> Help("Reduz a quantidade de tons e cria áreas chapadas.", example = "foto com cara de cartaz.")
@@ -393,7 +460,7 @@ object Guide {
         put("Histórico", Help("Lista cada alteração feita, da mais nova para a mais antiga.", "Clique em uma etapa para voltar a ela; Refazer leva de volta."))
         // Ajustes
         put("Cor e luz", Help("Reúne exposição, brilho, contraste, saturação, temperatura e matiz, com prévia ao vivo.", "Com uma seleção, muda só aquela parte. O gráfico mostra dos tons escuros aos claros.", "salvar uma foto que saiu escura ou amarelada."))
-        put("Filtros", Help("Dez estilos prontos, com miniaturas da sua própria imagem.", "Escolha um e regule a Intensidade.", "Sépia para uma foto antiga."))
+        put("Filtros", Help("Mais de 50 estilos prontos, com miniaturas da sua própria imagem.", "Escolha uma categoria, depois o estilo, e regule a Intensidade.", "Sépia para uma foto antiga."))
         put("Níveis automáticos", Help("Estica os tons para o mais escuro virar preto e o mais claro, branco.", "É um clique só. Se exagerar, Ctrl+Z.", "foto lavada, tirada com neblina."))
         put("Inverter cores", Help("Troca cada cor pela oposta.", example = "deixar um documento com fundo escuro."))
         put("Exposição", Help("Clareia ou escurece como se a câmera recebesse mais ou menos luz.", example = "foto feita contra a luz."))
@@ -403,6 +470,17 @@ object Guide {
         put("Temperatura", Help("À esquerda, mais azul; à direita, mais laranja.", example = "corrigir foto amarelada por lâmpada."))
         put("Tonalidade", Help("Equilibra entre verde e magenta.", example = "tirar o esverdeado de luz fluorescente."))
         put("Matiz", Help("Gira todas as cores pela roda de cores.", example = "testar outras cores em uma estampa."))
+        put("Original", Help("Volta a imagem para como estava, sem filtro."))
+        put("Efeitos", Help("Transformam a foto: desfoque, brilho, quadrinhos, pontos de jornal e outros.", "Use um por vez: clique em Aplicar antes de escolher outro para somar os dois.", "brilho difuso e, por cima, granulado."))
+        // Galeria (celular)
+        put("Galeria", Help("Todas as fotos do aparelho, das mais novas para as mais antigas.", "Toque numa foto para abrir."))
+        put("Álbuns", Help("Mostra só um álbum: Câmera, Capturas de tela, WhatsApp e outros."))
+        put("Marcar várias", Help("Deixa escolher mais de uma foto antes de abrir.", "Toque em cada foto e depois em Abrir."))
+        put("Procurar em arquivos", Help("Abre o seletor de arquivos do Android.", "Use para Drive, cartão de memória, PDF, PSD, JPEG XL e projetos do Dionisio.", "um PDF que chegou por e-mail."))
+        put("Permitir acesso às fotos", Help("O Android pergunta se o Dionisio pode ver as suas fotos.", "Escolha Permitir tudo para ver a galeria inteira. As fotos não saem do aparelho."))
+        put("Liberar todas as fotos", getValue("Permitir acesso às fotos"))
+        put("Fechar a galeria", Help("Volta sem abrir nenhuma foto."))
+        put("Salvar cópia na galeria", Help("Guarda o resultado como foto nova, no álbum Dionisio. A original não muda.", "Sai em JPEG, ou em PNG quando há transparência."))
         put("Intensidade", Help("Quanto do efeito é aplicado.", "Comece baixo e suba aos poucos."))
         // Exibir
         put("Ampliar", Help("Aproxima a visão. A imagem não muda."))
@@ -615,7 +693,9 @@ object TouchText {
         "Distância do ponteiro até o canto de cima, à esquerda, em pixels." to "Distância do dedo até o canto de cima, à esquerda, em pixels.",
         "Também dá para arrastar o arquivo para a janela." to "Também dá para compartilhar uma foto da galeria com o Dionisio.",
         "Arraste o controle ou use Ctrl com a roda do mouse." to "Arraste o controle ou afaste e junte dois dedos na imagem.",
-        "Segure Ctrl ou Shift para marcar várias." to "Toque e segure para marcar várias.",
+        "Segure Ctrl ou Shift para marcar várias." to "Toque em Marcar várias, no alto da galeria.",
+        "Se não escolher, ficam na pasta da primeira imagem." to "Se não escolher, ficam em Downloads, na pasta Dionisio.",
+        "Cria uma cópia de cada imagem no formato escolhido e abre a pasta." to "Cria uma cópia de cada imagem no formato escolhido e mostra onde ficaram.",
     )
 
     private val keyboard = Regex("""\b(Ctrl|Shift|Alt|Enter|Esc|Tab|Win|F\d+)\b|(?<=\S )Espaço\b|\btecla|botão direito|botão do meio|roda do mouse|com o direito|\[ e \]""")

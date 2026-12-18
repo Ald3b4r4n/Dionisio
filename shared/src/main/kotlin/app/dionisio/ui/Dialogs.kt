@@ -486,10 +486,10 @@ private fun BatchSheet(ed: Editor) {
     var lossless by remember(f) { mutableStateOf(false) }
     var repack by remember { mutableStateOf(true) }
     var out by remember { mutableStateOf<File?>(null) }
-    val dir = out ?: files.firstOrNull()?.parentFile
+    val dir = out ?: files.firstOrNull()?.let { ed.batchFolder ?: it.parentFile }
     val repackable = (f == ImageFormat.JXL && files.any { ImageFormat.byFile(it) == ImageFormat.JPEG }) || (f == ImageFormat.JPEG && files.any { ImageFormat.byFile(it) == ImageFormat.JXL })
     Sheet("Converter vários arquivos", 760.dp, { ed.dialog = null }, buttons = {
-        Text(dir?.let { "Salvar em ${it.path}" } ?: "Adicione as imagens a converter", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = pal.soft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(dir?.let { "Salvar em ${ed.folderName(it)}" } ?: "Adicione as imagens a converter", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = pal.soft, maxLines = if (TOUCH) 2 else 1, overflow = TextOverflow.Ellipsis)
         AppButton("Pasta…", icon = Icons.Outlined.FolderOpen, kind = Btn.GHOST, enabled = files.isNotEmpty()) { ed.pickFolder("Pasta de destino", dir) { out = it } }
         Cancel(ed)
         Primary(ed, if (files.size < 2) "Converter" else "Converter ${files.size}", files.isNotEmpty(), Guide["Converter"]) {
@@ -511,9 +511,9 @@ private fun BatchSheet(ed: Editor) {
                 Triple(errors, before, after)
             }) { (errors, before, after) ->
                 val ok = list.size - errors.size
-                val text = "$ok de ${list.size} convertidos · ${Format.bytes(before)} para ${Format.bytes(after)}"
+                val text = "$ok de ${list.size} convertidos · ${Format.bytes(before)} para ${Format.bytes(after)}" + if (TOUCH) " · em ${ed.folderName(target)}" else ""
                 if (errors.isEmpty()) ed.toast(text) else ed.dialog = Dialog.Error("Conversão concluída com erros", text + "\n\n" + errors.joinToString("\n"))
-                if (ok > 0) ed.openExternal(target)
+                if (ok > 0 && !TOUCH) ed.openExternal(target)
             }
         }
     }) {

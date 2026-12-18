@@ -2,18 +2,21 @@ package app.dionisio.android
 
 import android.content.Context
 import android.content.Intent
+import android.content.IntentSender
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.lifecycle.lifecycleScope
+import app.dionisio.codec.Photos
 import app.dionisio.codec.Vault
 import app.dionisio.support.Settings
 import app.dionisio.ui.CanvasInput
@@ -32,11 +35,23 @@ class MainActivity : ComponentActivity() {
     private var onTree: ((Uri?) -> Unit)? = null
     private var onPhoto: ((Boolean) -> Unit)? = null
 
+    private var onPhotos: (() -> Unit)? = null
+    private var onConfirm: ((Boolean) -> Unit)? = null
+
+    /** A galeria já pediu a permissão nesta abertura do app. */
+    var askedPhotos = false
+        private set
+    /** Avisa a galeria quando a pessoa volta ao Dionisio, por exemplo das configurações. */
+    var onBack: (() -> Unit)? = null
+
     private val openMany = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { onOpen?.invoke(it); onOpen = null }
     private val openOne = registerForActivityResult(ActivityResultContracts.OpenDocument()) { onOpen?.invoke(listOfNotNull(it)); onOpen = null }
     private val create = registerForActivityResult(CreateNamed()) { onCreate?.invoke(it); onCreate = null }
     private val tree = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { onTree?.invoke(it); onTree = null }
     private val photo = registerForActivityResult(ActivityResultContracts.TakePicture()) { onPhoto?.invoke(it); onPhoto = null }
+
+    private val photos = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { onPhotos?.invoke(); onPhotos = null }
+    private val confirm = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { onConfirm?.invoke(it.resultCode == RESULT_OK); onConfirm = null }
 
     /** "Salvar como": o nome sugerido e o tipo do arquivo mudam a cada pedido. */
     private class CreateNamed : ActivityResultContract<Pair<String, String>, Uri?>() {
@@ -64,6 +79,29 @@ class MainActivity : ComponentActivity() {
     fun takePhoto(target: Uri, done: (Boolean) -> Unit) {
         onPhoto = done
         runCatching { photo.launch(target) }.onFailure { onPhoto = null; done(false) }
+    }
+
+    /** Pede acesso às fotos. [done] recebe true quando o Android nem chegou a perguntar. */
+    fun askPhotos(done: (Boolean) -> Unit) {
+        val first = !askedPhotos
+        askedPhotos = true
+        val could = shouldShowRequestPermissionRationale(Photos.permissions[0])
+        onPhotos = {
+            val still = shouldShowRequestPermissionRationale(Photos.permissions[0])
+            done(!first && Photos.access == Photos.Access.NONE && !could && !still)
+        }
+        runCatching { photos.launch(Photos.permissions) }.onFailure { onPhotos = null }
+    }
+
+    /** Confirmação do próprio Android, como a de alterar uma foto que é de outro app. */
+    fun askSystem(sender: IntentSender, done: (Boolean) -> Unit) {
+        onConfirm = done
+        runCatching { confirm.launch(IntentSenderRequest.Builder(sender).build()) }.onFailure { onConfirm = null; done(false) }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        onBack?.invoke()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

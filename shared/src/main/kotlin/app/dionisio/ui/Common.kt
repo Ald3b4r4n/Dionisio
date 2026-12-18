@@ -30,6 +30,12 @@ interface Host {
     /** Escolhe uma pasta de destino. */
     fun pickFolder(title: String, initial: File?, done: (File) -> Unit)
 
+    /** Destino da conversão em lote quando a pessoa não escolhe pasta; null = a pasta da primeira imagem. */
+    val batchFolder: File? get() = null
+
+    /** Nome da pasta para mostrar na tela. */
+    fun folderName(dir: File): String = dir.path
+
     /** Mostra o arquivo ou a pasta no gerenciador de arquivos, ou abre o documento. */
     fun openExternal(f: File)
 }

@@ -58,7 +58,8 @@ data class TextBlock(
  * Com [masked], os blocos da camada dizem onde ele vale (opaco = vale); sem, vale em tudo.
  */
 data class Tune(val adjust: Adjust = Adjust(), val look: Look? = null, val strength: Float = 1f, val masked: Boolean = false) {
-    val matrix: Mx get() = look?.matrix?.mix(strength) ?: adjust.matrix()
+    /** Alfa saturado: com SRC_ATOP, mistura só a cor e preserva a transparência original. */
+    fun filter(): ImageFilter = look?.grade?.filter(strength, solid = true) ?: Grade(adjust.matrix()).filter(1f, solid = true)
     val label: String get() = look?.label ?: "Cor e luz"
 }
 
@@ -156,9 +157,7 @@ data class DocState(val width: Int, val height: Int, val layers: List<Layer>, va
 
     /** Troca as cores do que já está desenhado em [canvas], que precisa estar isolado num grupo. */
     private fun drawTune(canvas: Canvas, l: Layer, t: Tune, sampling: SamplingMode, visible: IRect?) {
-        // Alfa saturado mais SRC_ATOP: mistura só a cor e preserva a transparência original.
-        val m = t.matrix.m.copyOf().also { it[18] = 255f }
-        val back = ImageFilter.makeColorFilter(Mx(m).filter(), null, null)
+        val back = t.filter()
         val paint = Paint().apply {
             alpha = (l.opacity * 255).toInt().coerceIn(0, 255)
             blendMode = BlendMode.SRC_ATOP

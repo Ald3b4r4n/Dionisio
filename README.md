@@ -75,7 +75,7 @@ Na [página de releases](https://github.com/Ald3b4r4n/Dionisio/releases/latest):
 - **Camadas** com opacidade e 15 modos de mesclagem.
 - **Histórico visível:** clique em qualquer etapa para voltar a ela.
 - **Cor e luz** com histograma e prévia ao vivo: exposição, brilho, contraste, saturação, temperatura, tonalidade e matiz.
-- **10 filtros** (preto e branco, sépia, noir, quente, frio, gelo…) e **8 efeitos** (desfoque, nitidez, vinheta, esboço a lápis…).
+- **58 filtros em 8 categorias** (básicos, retrato, filme antigo, cinema, preto e branco, paisagem, comida e criativos) e **14 efeitos** (desfoque, nitidez, brilho difuso, miniatura, quadrinhos, pontos de jornal…), todos com miniatura da sua própria foto e intensidade regulável.
 - **Varinha mágica, degradê, clonagem, desfoque e pixelização** com o pincel, para corrigir detalhes ou esconder dados.
 - **16 bits por canal:** degradês sem faixas, do arquivo aberto ao arquivo salvo.
 - **Objetos ajustáveis:** formas e colagens continuam soltas, com alças de tamanho e rotação, até você confirmar.
@@ -85,7 +85,7 @@ Na [página de releases](https://github.com/Ald3b4r4n/Dionisio/releases/latest):
 - Temas **marfim** e **noite polar**.
 
 <p align="center">
-  <img src="docs/screenshots/filtros.png" width="410" alt="Painel de filtros com miniaturas da própria foto">
+  <img src="docs/screenshots/filtros.png" width="410" alt="Painel de filtros na categoria Cinema, com miniaturas da própria foto">
   <img src="docs/screenshots/corte.png" width="410" alt="Corte com a regra dos terços">
 </p>
 
@@ -95,7 +95,9 @@ O mesmo editor, com as mesmas ferramentas, adaptado ao toque. Um dedo desenha; d
 
 <p align="center">
   <img src="docs/screenshots/android-inicio.png" width="200" alt="Tela inicial no celular, com os arquivos recentes e de onde vieram">
-  <img src="docs/screenshots/android-editor.png" width="200" alt="Editor no celular com a foto da lagoa">
+  <img src="docs/screenshots/android-galeria.png" width="200" alt="Galeria do celular dentro do Dionisio, com álbuns e fotos por mês">
+  <img src="docs/screenshots/android-filtros.png" width="200" alt="Filtros no celular, na categoria Cinema, com o estilo Azul e laranja">
+  <img src="docs/screenshots/android-selecao.png" width="200" alt="Seleção livre em volta do barco, no celular">
   <img src="docs/screenshots/android-explicacao.png" width="200" alt="Explicação da varinha mágica ao tocar e segurar">
   <img src="docs/screenshots/android-recorte.png" width="200" alt="Fundo removido pela IA no celular: só o barco ficou">
   <img src="docs/screenshots/android-salvar.png" width="200" alt="Salvar como no celular, com JPEG XL, AVIF, HEIC e WebP">
@@ -103,7 +105,9 @@ O mesmo editor, com as mesmas ferramentas, adaptado ao toque. Um dedo desenha; d
 
 - **Fotografar documento** abre a câmera, e a foto entra pronta para endireitar e exportar em PDF ou Word.
 - **Compartilhar** manda a imagem para qualquer app; e qualquer app pode mandar fotos para o Dionisio.
-- Abrir e salvar usam o seletor de arquivos do Android: dá para gravar em Downloads, no cartão de memória ou em outro lugar que apareça no seletor, como o Google Drive. Ao salvar, o arquivo original é atualizado.
+- **Galeria completa:** todas as fotos do aparelho, por álbum e por mês, com escolha de várias de uma vez. Na pergunta do Android, escolha **Permitir tudo**. Para arquivos do Google Drive ou de outra pasta, toque em **Procurar em arquivos**.
+- **Salvar** atualiza a foto original; quando ela foi tirada por outro app, como a câmera, o Android pede a sua confirmação. Com camadas ou ajustes à parte, o app pergunta antes em que formato guardar. **Salvar cópia na galeria** guarda a edição no álbum Dionisio e deixa a original como estava.
+- **Converter vários** grava em Downloads › Dionisio, ou na pasta que você escolher.
 - Remover fundo com IA e o reconhecimento de texto rodam no aparelho, sem internet. O reconhecimento lê o alfabeto latino (português, inglês, espanhol e outras línguas).
 - Fica de fora no celular o que depende do Windows: captura de tela, scanner, atalhos de teclado, JPEG 2000, OpenEXR, SVG e RAW de câmera.
 
@@ -170,7 +174,7 @@ A lista completa de atalhos do teclado fica em **Ajuda > Atalhos do teclado**.
 
 ## Privacidade
 
-As imagens nunca saem do computador ou do celular, nem para a IA que remove o fundo nem para o reconhecimento de texto. A única conexão é a consulta à última versão no GitHub, que pode ser desligada nas **Preferências**. No Android, o envio de estatísticas de uso que vem embutido nas bibliotecas do ONNX Runtime e do ML Kit foi retirado do app.
+As imagens nunca saem do computador ou do celular, nem para a IA que remove o fundo nem para o reconhecimento de texto. No Android, a permissão de fotos serve só para mostrar a galeria dentro do app; sem ela, dá para abrir imagens por **Procurar em arquivos**. A única conexão é a consulta à última versão no GitHub, que pode ser desligada nas **Preferências**. No Android, o envio de estatísticas de uso que vem embutido nas bibliotecas do ONNX Runtime e do ML Kit foi retirado do app.
 
 ## Compilar
 

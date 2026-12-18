@@ -13,6 +13,9 @@ import app.dionisio.docs.PdfImport
 import app.dionisio.docs.TextMode
 import app.dionisio.engine.Depth
 import app.dionisio.engine.Document
+import app.dionisio.engine.Effect
+import app.dionisio.engine.Filters
+import app.dionisio.engine.Look
 import app.dionisio.engine.readArgb
 import java.io.File
 import kotlin.math.abs
@@ -99,6 +102,15 @@ object SelfTest {
             val r = Cutout.remove(doc16.state.layers[0].tiles)
             "Remover fundo: modelo ${Cutout.available}, resultado ${if (r != null) "ok" else "vazio"} em ${System.currentTimeMillis() - t} ms"
         }.onSuccess(::log).onFailure { log("Remover fundo: FALHOU ${it.message} / ${it.cause?.message}") }
+        runCatching {
+            sample(1600, 1200, false).use { src ->
+                val before = src.readArgb()
+                val t = System.currentTimeMillis()
+                val same = Look.entries.filter { l -> Filters.look(src, Depth.EIGHT, l).use { it.readArgb() }.contentEquals(before) } +
+                    Effect.entries.filter { e -> Filters.apply(src, e, e.default, Depth.EIGHT).use { it.readArgb() }.contentEquals(before) }
+                "Filtros e efeitos: ${Look.entries.size + Effect.entries.size} aplicados em ${System.currentTimeMillis() - t} ms; sem mudança: ${same.ifEmpty { "nenhum" }}"
+            }
+        }.onSuccess(::log).onFailure { log("Filtros: FALHOU ${it.message} / ${it.cause?.message}") }
         log("fim")
     }
 }

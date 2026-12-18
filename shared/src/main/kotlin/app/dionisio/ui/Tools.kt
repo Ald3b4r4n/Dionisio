@@ -28,6 +28,7 @@ import androidx.compose.material.icons.automirrored.outlined.FormatAlignRight
 import androidx.compose.material.icons.automirrored.outlined.RotateLeft
 import androidx.compose.material.icons.automirrored.outlined.RotateRight
 import androidx.compose.material.icons.outlined.AutoFixHigh
+import androidx.compose.material.icons.outlined.FilterVintage
 import androidx.compose.material.icons.outlined.BlurOn
 import androidx.compose.material.icons.outlined.Brush
 import androidx.compose.material.icons.outlined.Check
@@ -175,11 +176,12 @@ private fun BrushSample(b: BrushKind) {
 
 @Composable
 fun ShapeIcon(kind: ShapeKind, size: Dp = 20.dp, color: Color = pal.ink) {
+    val sheet = rememberSkiaSheet()
     Canvas(Modifier.size(size)) {
         val m = 2.dp.toPx()
         val r = Rect(m, m, this.size.width - m, this.size.height - m)
         val st = ShapeStyle(width = 1.5.dp.toPx(), strokeColor = color.toArgb())
-        drawSkia { c ->
+        drawSkia(sheet) { c ->
             when (kind) {
                 ShapeKind.CURVE -> LineObject(kind, st, listOf(Point(r.left, r.bottom), Point(r.left + r.width * 0.1f, r.top - 4), Point(r.right - r.width * 0.1f, r.bottom + 4), Point(r.right, r.top))).draw(c)
                 ShapeKind.LINE, ShapeKind.ARROW_LINE -> LineObject.of(kind, st, Point(r.left, r.bottom), Point(r.right, r.top)).draw(c)
@@ -398,6 +400,9 @@ fun ToolStrip(ed: Editor, modifier: Modifier = Modifier) {
                 Box(Modifier.align(Alignment.BottomEnd)) { ColorChip(Color(ed.color2), 28.dp) { ed.editingSecond = true; ed.sidePanel = true } }
                 ColorChip(Color(ed.color1), 28.dp) { ed.editingSecond = false; ed.sidePanel = true }
             }
+        }
+        IconBtn(Icons.Outlined.FilterVintage, "Filtros", selected = ed.actions.adjust.let { it != null && it != AdjustPanel.Color }, size = 44.dp, iconSize = 22.dp, side = Side.ABOVE) {
+            if (ed.actions.adjust == null) ed.actions.openAdjust(AdjustPanel.Looks)
         }
         groups.forEach { g ->
             Box(Modifier.padding(horizontal = 6.dp).width(1.dp).height(26.dp).background(pal.line))

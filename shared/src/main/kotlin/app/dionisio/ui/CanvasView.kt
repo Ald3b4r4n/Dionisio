@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
@@ -274,7 +275,11 @@ private fun Board(ed: Editor, tab: Tab, input: CanvasInput, style: TextStyle, mo
             }
         },
     ) {
-        Canvas(Modifier.fillMaxSize()) {
+        val photo = rememberSkiaSheet()
+        val marks = rememberSkiaSheet()
+        // No celular, o contorno animado da seleção fica em camada própria e não redesenha a foto.
+        val apart = if (TOUCH) Modifier.fillMaxSize().graphicsLayer {} else Modifier.fillMaxSize()
+        Canvas(apart) {
             tab.version
             val st = tab.state
             val zoom = tab.zoom
@@ -282,7 +287,7 @@ private fun Board(ed: Editor, tab: Tab, input: CanvasInput, style: TextStyle, mo
             val w = st.width * zoom
             val h = st.height * zoom
             for (i in 1..5) drawRect(Color.Black.copy(alpha = if (p.dark) 0.10f else 0.022f), pan - Offset(i * 2f, i * 2f - 3f), Size(w + i * 4f, h + i * 4f))
-            drawSkia { k ->
+            drawSkia(photo) { k ->
                 k.save()
                 k.clipRect(Rect(pan.x, pan.y, pan.x + w, pan.y + h), false)
                 k.drawPaint(checker)
@@ -303,9 +308,9 @@ private fun Board(ed: Editor, tab: Tab, input: CanvasInput, style: TextStyle, mo
             }
             if (ed.grid && zoom >= 8f) pixelGrid(tab, p)
         }
-        Canvas(Modifier.fillMaxSize()) {
+        Canvas(apart) {
             tab.version
-            overlay(ed, tab, input, p, mouse, phase)
+            overlay(ed, tab, input, p, mouse, phase, marks)
         }
         tab.text?.let { TextBox(ed, tab, it, style) }
     }
@@ -346,10 +351,10 @@ private fun DrawScope.handle(at: Offset, p: Palette, round: Boolean = false) {
 
 private val Palette.handle get() = if (dark) Color(0xFF4F7B93) else accent
 
-private fun DrawScope.overlay(ed: Editor, tab: Tab, input: CanvasInput, p: Palette, mouse: Offset?, phase: Float) {
+private fun DrawScope.overlay(ed: Editor, tab: Tab, input: CanvasInput, p: Palette, mouse: Offset?, phase: Float, sheet: SkiaSheet) {
     val px = 1.dp.toPx()
     tab.selection?.let { sel ->
-        drawSkia { c ->
+        drawSkia(sheet) { c ->
             val path = sel.path.transformed(Matrix33(tab.zoom, 0f, tab.pan.x, 0f, tab.zoom, tab.pan.y, 0f, 0f, 1f))
             val paint = Paint().apply { mode = PaintMode.STROKE; strokeWidth = px * 1.2f; isAntiAlias = true; color = 0xFFFFFFFF.toInt() }
             c.drawPath(path, paint)

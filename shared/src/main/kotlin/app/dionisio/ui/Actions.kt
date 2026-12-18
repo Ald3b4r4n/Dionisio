@@ -26,6 +26,7 @@ import app.dionisio.engine.ImageObject
 import app.dionisio.engine.Layer
 import app.dionisio.engine.LayerBlend
 import app.dionisio.engine.Look
+import app.dionisio.engine.LookGroup
 import app.dionisio.engine.Memory
 import app.dionisio.engine.Resample
 import app.dionisio.engine.StepObject
@@ -800,6 +801,7 @@ class Actions(private val ed: Editor) {
         // O ajuste entra por baixo dos desenhos, que mantêm a cor escolhida.
         activate(t, t.state.photo)
         if (!onPixels(t)) return
+        if (p == AdjustPanel.Looks && ed.lookGroup == null) ed.lookGroup = LookGroup.BASIC
         start(t, p, null)
     }
 
@@ -954,9 +956,16 @@ class Actions(private val ed: Editor) {
 
     val adjustBase: DocState? get() = adjustFrom
 
-    fun look(l: Look, k: Float) {
+    /** [l] null volta ao original. */
+    fun look(l: Look?, k: Float) {
         again = { look(l, k) }
-        if (layered) previewTune(Tune(look = l, strength = k)) else previewAdjust { img, d -> Filters.colorize(img, d, l.matrix.mix(k)) }
+        if (layered) previewTune(l?.let { Tune(look = it, strength = k) }) else previewAdjust(l?.let { { img, d -> Filters.look(img, d, it, k) } })
+    }
+
+    /** Sai dos filtros de cor para um efeito, sem passar pela tela principal. */
+    fun switchAdjust(p: AdjustPanel) {
+        cancelAdjust()
+        openAdjust(p)
     }
 
     fun colors(a: Adjust) {
@@ -980,7 +989,7 @@ class Actions(private val ed: Editor) {
     }
 
     fun autoLevels() = quickColor("Níveis automáticos") { img, d -> Filters.colorize(img, d, Filters.autoLevels(img)) }
-    fun invertColors() = quickColor("Inverter cores") { img, d -> Filters.colorize(img, d, Look.INVERT.matrix) }
+    fun invertColors() = quickColor("Inverter cores") { img, d -> Filters.colorize(img, d, Filters.INVERTED) }
 
     // ---- Sistema
 

@@ -253,7 +253,7 @@ fun main(args: Array<String>) {
             s.shot(File(out, "ajuda-menu.png"))
             press(1150, 985)
 
-            s.ui { ed.actions.commitAll(); ed.actions.selectLayer(0); ed.actions.openAdjust(AdjustPanel.Looks) }
+            s.ui { ed.actions.commitAll(); ed.actions.selectLayer(0); ed.lookGroup = app.dionisio.engine.LookGroup.CINEMA; ed.actions.openAdjust(AdjustPanel.Looks) }
             s.idle()
             s.shot(File(out, "filtros.png"))
             s.ui { ed.actions.cancelAdjust(); ed.actions.openAdjust(AdjustPanel.Color) }

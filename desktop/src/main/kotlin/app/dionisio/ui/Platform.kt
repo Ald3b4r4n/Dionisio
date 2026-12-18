@@ -110,8 +110,14 @@ fun fontFamilies(): List<String> {
 
 fun Image.toBitmap(): ImageBitmap = toComposeImageBitmap()
 
-/** No Windows a tela já é desenhada pelo Skia: o canvas é o mesmo. */
-fun DrawScope.drawSkia(block: (org.jetbrains.skia.Canvas) -> Unit) = drawIntoCanvas { block(it.skiaCanvas) }
+/** No Windows a tela já é desenhada pelo Skia: o canvas é o mesmo e a folha não guarda nada. */
+object SkiaSheet
+
+@Composable
+fun rememberSkiaSheet() = SkiaSheet
+
+@Suppress("UNUSED_PARAMETER")
+fun DrawScope.drawSkia(sheet: SkiaSheet, block: (org.jetbrains.skia.Canvas) -> Unit) = drawIntoCanvas { block(it.skiaCanvas) }
 
 /** Pinta o texto diagramado pelo Compose numa imagem do motor. */
 fun paintText(c: org.jetbrains.skia.Canvas, layout: TextLayoutResult) = TextPainter.paint(c.asComposeCanvas(), layout)

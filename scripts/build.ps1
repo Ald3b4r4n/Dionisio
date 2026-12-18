@@ -11,7 +11,7 @@
 
 .EXAMPLE
   .\scripts\build.ps1                 # versão do gradle.properties
-  .\scripts\build.ps1 -Version 1.3.0
+  .\scripts\build.ps1 -Version 1.4.0
   .\scripts\build.ps1 -KeepCache      # guarda o cache do Gradle para a próxima build
 #>
 param([string]$Version, [switch]$SkipTests, [switch]$SkipAndroid, [switch]$KeepCache)

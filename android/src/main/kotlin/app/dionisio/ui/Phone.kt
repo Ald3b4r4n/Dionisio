@@ -37,6 +37,7 @@ import androidx.compose.material.icons.automirrored.outlined.RotateLeft
 import androidx.compose.material.icons.automirrored.outlined.RotateRight
 import androidx.compose.material.icons.automirrored.outlined.Undo
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.AddPhotoAlternate
 import androidx.compose.material.icons.outlined.AspectRatio
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.AutoFixHigh
@@ -99,6 +100,7 @@ import androidx.core.content.FileProvider
 import app.dionisio.android.AppContext
 import app.dionisio.codec.Codecs
 import app.dionisio.codec.ImageFormat
+import app.dionisio.codec.Photos
 import app.dionisio.codec.SaveOptions
 import app.dionisio.codec.Vault
 import app.dionisio.engine.Depth
@@ -175,6 +177,7 @@ fun PhoneApp(ed: Editor, input: CanvasInput) {
                 if (menu) MainMenu(ed) { menu = false }
                 if (tabs) TabList(ed) { tabs = false }
                 Box(Modifier.fillMaxSize().imePadding()) { Dialogs(ed) }
+                GalleryState.request?.let { GalleryScreen(it) }
                 Toast(ed, Modifier.align(Alignment.BottomCenter))
                 BusyOverlay(ed)
                 ed.hints.Watch()
@@ -251,6 +254,7 @@ private fun MainMenu(ed: Editor, close: () -> Unit) {
                 MenuRow("Fotografar documento", Icons.Outlined.PhotoCamera, onClick = run(act::scan))
                 MenuRow("Salvar", Icons.Outlined.Save, enabled = has, onClick = run { ed.save() })
                 MenuRow("Salvar como…", Icons.Outlined.SaveAs, enabled = has, onClick = run { act.commitAll(); ed.dialog = Dialog.Save(tab!!) })
+                MenuRow("Salvar cópia na galeria", Icons.Outlined.AddPhotoAlternate, enabled = has, onClick = run { saveCopy(ed, tab!!) })
                 MenuRow("Compartilhar", Icons.Outlined.Share, enabled = has, onClick = run { share(ed, tab!!) })
                 MenuRow("Exportar documento (PDF, Word…)", Icons.AutoMirrored.Outlined.Article, enabled = has, onClick = run { act.commitAll(); ed.dialog = Dialog.ExportDoc })
                 MenuRow("Imprimir…", Icons.Outlined.Print, enabled = has, onClick = run { act.commitAll(); ed.dialog = Dialog.Print })
@@ -357,23 +361,30 @@ private fun TabList(ed: Editor, close: () -> Unit) {
     }
 }
 
-/** Manda a imagem para outro aplicativo: JPEG quando é opaca, PNG quando tem transparência. */
-private fun share(ed: Editor, t: Tab) {
+/** Foto nova no álbum Dionisio da galeria, sem mexer na original. */
+private fun saveCopy(ed: Editor, t: Tab) = export(ed, t, "Não foi possível salvar na galeria", { Photos.add(it) }) { ed.toast("Cópia salva na galeria, no álbum Dionisio") }
+
+/** Manda a imagem para outro aplicativo. */
+private fun share(ed: Editor, t: Tab) = export(ed, t, "Não foi possível compartilhar", {}) { f ->
+    val act = AppContext.activity ?: return@export
+    val uri = FileProvider.getUriForFile(act, act.packageName + ".files", f)
+    val i = Intent(Intent.ACTION_SEND).setType(Vault.mime(f.extension)).putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    act.startActivity(Intent.createChooser(i, "Compartilhar ${f.name}"))
+}
+
+/** Gera um arquivo comum: JPEG quando a imagem é opaca, PNG quando tem transparência. */
+private fun export(ed: Editor, t: Tab, error: String, work: (File) -> Unit, done: (File) -> Unit) {
     ed.actions.commitAll()
     val state = t.state
-    ed.busy("Preparando a imagem…", "Não foi possível compartilhar", {
+    ed.busy("Preparando a imagem…", error, {
         val dir = File(AppContext.app.cacheDir, "compartilhar").apply { mkdirs() }
         dir.listFiles()?.filter { !it.name.startsWith("copia-") }?.forEach { it.delete() }
         val opaque = state.flatten(Depth.EIGHT).use { img -> img.readArgb().all { it ushr 24 == 255 } }
         val f = File(dir, ed.baseName(t) + if (opaque) ".jpg" else ".png")
         Codecs.save(state, t.doc.depth, t.doc.dpi, f, if (opaque) ImageFormat.JPEG else ImageFormat.PNG, SaveOptions(quality = 92))
+        work(f)
         f
-    }) { f ->
-        val act = AppContext.activity ?: return@busy
-        val uri = FileProvider.getUriForFile(act, act.packageName + ".files", f)
-        val i = Intent(Intent.ACTION_SEND).setType(Vault.mime(f.extension)).putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        act.startActivity(Intent.createChooser(i, "Compartilhar ${f.name}"))
-    }
+    }, done)
 }
 
 // ---- Tela inicial
